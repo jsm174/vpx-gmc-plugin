@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:45:25 +0200
+Subject: [PATCH 01/10] LibGodot: Reset cached global settings on
+ reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#123552, unmerged; applied to 4.8-stable)
+---
+ core/config/project_settings.cpp | 2 ++
+ core/config/project_settings.h   | 6 ++++--
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+index ef156b71f6..35e7e0cc18 100644
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1720,6 +1720,7 @@ ProjectSettings::ProjectSettings() {
+ 	// so that the values can be overridden from project.godot or project.binary.
+ 
+ 	CRASH_COND_MSG(singleton != nullptr, "Instantiating a new ProjectSettings singleton is not supported.");
++	_version = last_version + 1;
+ 	singleton = this;
+ 
+ #ifdef TOOLS_ENABLED
+@@ -1948,6 +1949,7 @@ ProjectSettings::ProjectSettings(const String &p_path) {
+ 
+ ProjectSettings::~ProjectSettings() {
+ 	if (singleton == this) {
++		last_version = _version;
+ 		singleton = nullptr;
+ 	}
+ }
+diff --git a/core/config/project_settings.h b/core/config/project_settings.h
+index 1e5c6f1138..9d5b050591 100644
+--- a/core/config/project_settings.h
++++ b/core/config/project_settings.h
+@@ -44,8 +44,10 @@ class ProjectSettings : public Object {
+ 
+ 	bool is_changed = false;
+ 
+-	// Starting version from 1 ensures that all callers can reset their tested version to 0,
+-	// and will always detect the initial project settings as a "change".
++	// The first version starts at 1, leaving 0 as the uninitialized cache version.
++	// Subsequent singleton instances continue from the previous version so
++	// GLOBAL_GET_CACHED values are invalidated across reinitialization.
++	static inline uint32_t last_version = 0;
+ 	uint32_t _version = 1;
+ 
+ 	// Track changed settings for get_changed_settings functionality

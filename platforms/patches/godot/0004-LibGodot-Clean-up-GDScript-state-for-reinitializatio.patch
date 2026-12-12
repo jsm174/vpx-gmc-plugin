@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:42:52 +0200
+Subject: [PATCH 04/10] LibGodot: Clean up GDScript state for reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#124001, unmerged; applied to 4.8-stable)
+---
+ modules/gdscript/register_types.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/modules/gdscript/register_types.cpp b/modules/gdscript/register_types.cpp
+index d1ed8f94bc..837db72d4e 100644
+--- a/modules/gdscript/register_types.cpp
++++ b/modules/gdscript/register_types.cpp
+@@ -182,7 +182,9 @@ void uninitialize_gdscript_module(ModuleInitializationLevel p_level) {
+ 		ScriptServer::unregister_language(script_language_gd);
+ 
+ 		memdelete(gdscript_cache);
++		gdscript_cache = nullptr;
+ 		memdelete(script_language_gd);
++		script_language_gd = nullptr;
+ 
+ 		ResourceLoader::remove_resource_format_loader(resource_loader_gd);
+ 		resource_loader_gd.unref();

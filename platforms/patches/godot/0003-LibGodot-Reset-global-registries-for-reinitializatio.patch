@@ -1,0 +1,267 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:42:52 +0200
+Subject: [PATCH 03/10] LibGodot: Reset global registries for reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#124000, unmerged; applied to 4.8-stable)
+---
+ editor/plugins/editor_plugin.cpp         |  4 ----
+ editor/plugins/editor_plugin.h           | 12 ++++++++++--
+ main/main.cpp                            | 11 +++++++++++
+ scene/main/scene_tree.cpp                |  8 ++++++++
+ scene/main/scene_tree.h                  |  1 +
+ servers/audio/audio_driver.cpp           |  5 +++++
+ servers/audio/audio_driver.h             |  1 +
+ servers/display/accessibility_server.cpp |  5 +++++
+ servers/display/accessibility_server.h   |  1 +
+ servers/display/display_server.cpp       | 12 ++++++++++++
+ servers/display/display_server.h         |  1 +
+ servers/movie_writer/movie_writer.cpp    |  8 ++++++++
+ servers/movie_writer/movie_writer.h      |  1 +
+ servers/register_server_types.cpp        |  4 +++-
+ 14 files changed, 67 insertions(+), 7 deletions(-)
+
+diff --git a/editor/plugins/editor_plugin.cpp b/editor/plugins/editor_plugin.cpp
+index d06d40aa14..b783506320 100644
+--- a/editor/plugins/editor_plugin.cpp
++++ b/editor/plugins/editor_plugin.cpp
+@@ -767,7 +767,3 @@ void EditorPlugin::_bind_methods() {
+ EditorUndoRedoManager *EditorPlugin::get_undo_redo() {
+ 	return EditorUndoRedoManager::get_singleton();
+ }
+-
+-EditorPluginCreateFunc EditorPlugins::creation_funcs[MAX_CREATE_FUNCS];
+-
+-int EditorPlugins::creation_func_count = 0;
+diff --git a/editor/plugins/editor_plugin.h b/editor/plugins/editor_plugin.h
+index ac5e43c1e6..3b1da443d7 100644
+--- a/editor/plugins/editor_plugin.h
++++ b/editor/plugins/editor_plugin.h
+@@ -287,8 +287,8 @@ class EditorPlugins {
+ 		MAX_CREATE_FUNCS = 128
+ 	};
+ 
+-	static EditorPluginCreateFunc creation_funcs[MAX_CREATE_FUNCS];
+-	static int creation_func_count;
++	static inline EditorPluginCreateFunc creation_funcs[MAX_CREATE_FUNCS];
++	static inline int creation_func_count = 0;
+ 
+ 	template <typename T>
+ 	static EditorPlugin *creator() {
+@@ -311,4 +311,12 @@ public:
+ 		ERR_FAIL_COND(creation_func_count >= MAX_CREATE_FUNCS);
+ 		creation_funcs[creation_func_count++] = p_func;
+ 	}
++
++	static void reset() {
++		for (int i = 0; i < creation_func_count; i++) {
++			creation_funcs[i] = nullptr;
++		}
++
++		creation_func_count = 0;
++	}
+ };
+diff --git a/main/main.cpp b/main/main.cpp
+index a1352e6d67..68092e6b74 100644
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -60,6 +60,9 @@
+ #include "core/variant/variant_parser.h"
+ #include "core/version.h"
+ #include "drivers/register_driver_types.h"
++#ifdef TOOLS_ENABLED
++#include "editor/plugins/editor_plugin.h"
++#endif
+ #include "main/app_icon.gen.h"
+ #include "main/main_timer_sync.h"
+ #include "main/performance.h"
+@@ -5450,4 +5453,12 @@ void Main::cleanup(bool p_force) {
+ 	OS::get_singleton()->finalize_core();
+ 
+ 	Thread::release_main_thread();
++
++#ifdef TOOLS_ENABLED
++	EditorPlugins::reset();
++#endif
++	MovieWriter::reset();
++	AudioDriverManager::reset();
++	DisplayServer::reset();
++	SceneTree::reset_idle_callbacks();
+ }
+diff --git a/scene/main/scene_tree.cpp b/scene/main/scene_tree.cpp
+index b755ff4296..f9c121166b 100644
+--- a/scene/main/scene_tree.cpp
++++ b/scene/main/scene_tree.cpp
+@@ -2037,6 +2037,14 @@ void SceneTree::add_idle_callback(IdleCallback p_callback) {
+ 	idle_callbacks[idle_callback_count++] = p_callback;
+ }
+ 
++void SceneTree::reset_idle_callbacks() {
++	for (int i = 0; i < idle_callback_count; i++) {
++		idle_callbacks[i] = nullptr;
++	}
++
++	idle_callback_count = 0;
++}
++
+ #ifdef TOOLS_ENABLED
+ void SceneTree::get_argument_options(const StringName &p_function, int p_idx, List<String> *r_options) const {
+ 	bool add_options = false;
+diff --git a/scene/main/scene_tree.h b/scene/main/scene_tree.h
+index 6243687836..0a1f758264 100644
+--- a/scene/main/scene_tree.h
++++ b/scene/main/scene_tree.h
+@@ -459,6 +459,7 @@ public:
+ 	bool is_multiplayer_poll_enabled() const;
+ 
+ 	static void add_idle_callback(IdleCallback p_callback);
++	static void reset_idle_callbacks();
+ 
+ 	void set_disable_node_threading(bool p_disable);
+ 	//default texture settings
+diff --git a/servers/audio/audio_driver.cpp b/servers/audio/audio_driver.cpp
+index 760acce7d1..aa7196ddbf 100644
+--- a/servers/audio/audio_driver.cpp
++++ b/servers/audio/audio_driver.cpp
+@@ -249,3 +249,8 @@ AudioDriver *AudioDriverManager::get_driver(int p_driver) {
+ 	ERR_FAIL_INDEX_V(p_driver, driver_count, nullptr);
+ 	return drivers[p_driver];
+ }
++
++void AudioDriverManager::reset() {
++	drivers[0] = &AudioDriverManager::dummy_driver;
++	driver_count = 1;
++}
+diff --git a/servers/audio/audio_driver.h b/servers/audio/audio_driver.h
+index 9ceca299a3..12c9b83198 100644
+--- a/servers/audio/audio_driver.h
++++ b/servers/audio/audio_driver.h
+@@ -170,4 +170,5 @@ public:
+ 	static void initialize(int p_driver);
+ 	static int get_driver_count();
+ 	static AudioDriver *get_driver(int p_driver);
++	static void reset();
+ };
+diff --git a/servers/display/accessibility_server.cpp b/servers/display/accessibility_server.cpp
+index cd8011f188..28d51febba 100644
+--- a/servers/display/accessibility_server.cpp
++++ b/servers/display/accessibility_server.cpp
+@@ -230,6 +230,10 @@ AccessibilityServer *AccessibilityServer::create(int p_index, Error &r_error) {
+ 	return server_create_functions[p_index].create_function(r_error);
+ }
+ 
++void AccessibilityServer::reset() {
++	server_create_count = 1;
++}
++
+ void AccessibilityServer::register_create_function(const char *p_name, CreateFunction p_function) {
+ 	ERR_FAIL_COND(server_create_count == MAX_SERVERS);
+ 	// Dummy server is always last
+@@ -253,5 +257,6 @@ AccessibilityServer::AccessibilityServer() {
+ }
+ 
+ AccessibilityServer::~AccessibilityServer() {
++	reset();
+ 	singleton = nullptr;
+ }
+diff --git a/servers/display/accessibility_server.h b/servers/display/accessibility_server.h
+index f5f38c9cde..a2b85f2245 100644
+--- a/servers/display/accessibility_server.h
++++ b/servers/display/accessibility_server.h
+@@ -164,6 +164,7 @@ public:
+ 	static int get_create_function_count();
+ 	static const char *get_create_function_name(int p_index);
+ 	static AccessibilityServer *create(int p_index, Error &r_error);
++	static void reset();
+ 
+ 	AccessibilityServer();
+ 	virtual ~AccessibilityServer();
+diff --git a/servers/display/display_server.cpp b/servers/display/display_server.cpp
+index d363550e2b..bf9e31def4 100644
+--- a/servers/display/display_server.cpp
++++ b/servers/display/display_server.cpp
+@@ -2073,6 +2073,18 @@ DisplayServer *DisplayServer::create(int p_index, const String &p_rendering_driv
+ 	return server_create_functions[p_index].create_function(p_rendering_driver, p_mode, p_vsync_mode, p_flags, p_position, p_resolution, p_screen, p_context, p_parent_window, r_error);
+ }
+ 
++void DisplayServer::reset() {
++	server_create_functions[0] = { "headless", &DisplayServerHeadless::create_func, &DisplayServerHeadless::get_rendering_drivers_func };
++
++	for (int i = 1; i < server_create_count; i++) {
++		server_create_functions[i].name = nullptr;
++		server_create_functions[i].create_function = nullptr;
++		server_create_functions[i].get_rendering_drivers_function = nullptr;
++	}
++
++	server_create_count = 1;
++}
++
+ void DisplayServer::_input_set_mouse_mode(InputClassEnums::MouseMode p_mode) {
+ 	singleton->mouse_set_mode(DisplayServerEnums::MouseMode(p_mode));
+ }
+diff --git a/servers/display/display_server.h b/servers/display/display_server.h
+index 69fc9a9f19..afdec9146b 100644
+--- a/servers/display/display_server.h
++++ b/servers/display/display_server.h
+@@ -94,6 +94,7 @@ public:
+ 	static const char *get_create_function_name(int p_index);
+ 	static Vector<String> get_create_function_rendering_drivers(int p_index);
+ 	static DisplayServer *create(int p_index, const String &p_rendering_driver, DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Vector2i *p_position, const Vector2i &p_resolution, int p_screen, DisplayServerEnums::Context p_context, int64_t p_parent_window, Error &r_error);
++	static void reset();
+ 
+ 	DisplayServer();
+ 	~DisplayServer();
+diff --git a/servers/movie_writer/movie_writer.cpp b/servers/movie_writer/movie_writer.cpp
+index 9c123aaddc..c74543f386 100644
+--- a/servers/movie_writer/movie_writer.cpp
++++ b/servers/movie_writer/movie_writer.cpp
+@@ -58,6 +58,14 @@ MovieWriter *MovieWriter::find_writer_for_file(const String &p_file) {
+ 	return nullptr;
+ }
+ 
++void MovieWriter::reset() {
++	for (uint32_t i = 0; i < writer_count; i++) {
++		writers[i] = nullptr;
++	}
++
++	writer_count = 0;
++}
++
+ uint32_t MovieWriter::get_audio_mix_rate() const {
+ 	uint32_t ret = 48000;
+ 	GDVIRTUAL_CALL(_get_audio_mix_rate, ret);
+diff --git a/servers/movie_writer/movie_writer.h b/servers/movie_writer/movie_writer.h
+index 7f917d84c6..2638f7c996 100644
+--- a/servers/movie_writer/movie_writer.h
++++ b/servers/movie_writer/movie_writer.h
+@@ -86,6 +86,7 @@ public:
+ 
+ 	static void add_writer(MovieWriter *p_writer);
+ 	static MovieWriter *find_writer_for_file(const String &p_file);
++	static void reset();
+ 
+ 	void begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path);
+ 	void add_frame();
+diff --git a/servers/register_server_types.cpp b/servers/register_server_types.cpp
+index ead74e21f0..df572f7416 100644
+--- a/servers/register_server_types.cpp
++++ b/servers/register_server_types.cpp
+@@ -400,8 +400,10 @@ void unregister_server_types() {
+ 
+ 	ServersDebugger::deinitialize();
+ 	memdelete(shader_types);
+-	if constexpr (GD_IS_CLASS_ENABLED(MovieWriterPNGWAV)) {
++	shader_types = nullptr;
++	if (GD_IS_CLASS_ENABLED(MovieWriterPNGWAV)) {
+ 		memdelete(writer_pngwav);
++		writer_pngwav = nullptr;
+ 	}
+ 
+ 	OS::get_singleton()->benchmark_end_measure("Servers", "Unregister Extensions");
