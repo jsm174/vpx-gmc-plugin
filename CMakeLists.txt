@@ -83,6 +83,7 @@ add_custom_target(gmc ALL
 	COMMAND "${CMAKE_COMMAND}" -E rm -rf "${STAGE_DIR}"
 	COMMAND "${CMAKE_COMMAND}" -E make_directory "${STAGE_DIR}/licenses"
 	COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/src/plugin.cfg" "$<TARGET_FILE:GMCPlugin>" "${GODOT_LIBRARY}" "${STAGE_DIR}/"
+	COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/scripts/vpx-bcp.vbs" "${CMAKE_SOURCE_DIR}/scripts/vpx-bcp.LICENSE" "${STAGE_DIR}/"
 	COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/LICENSE" "${STAGE_DIR}/licenses/license.txt"
 	COMMENT "Staging gmc plugin folder at ${STAGE_DIR}"
 	VERBATIM)
