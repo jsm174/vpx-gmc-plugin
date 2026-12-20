@@ -1,0 +1,113 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vpx-gmc-plugin <vpx-gmc-plugin@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 00:00:00 +0000
+Subject: [PATCH 11/11] LibGodot: iOS entry point for the offscreen display
+ server
+
+---
+ platform/ios/detect.py       |  2 +-
+ platform/ios/libgodot_ios.mm | 83 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 84 insertions(+), 1 deletion(-)
+
+diff --git a/platform/ios/detect.py b/platform/ios/detect.py
+index ff5ada8850..149842df2a 100644
+--- a/platform/ios/detect.py
++++ b/platform/ios/detect.py
+@@ -71,7 +71,7 @@ def get_flags():
+         "target": "template_debug",
+         "use_volk": False,
+         "metal": True,
+-        "supported": ["metal", "mono"],
++        "supported": ["metal", "mono", "library"],
+         "builtin_pcre2_with_jit": False,
+     }
+ 
+diff --git a/platform/ios/libgodot_ios.mm b/platform/ios/libgodot_ios.mm
+new file mode 100644
+index 0000000000..34e5aa6d12
+--- /dev/null
++++ b/platform/ios/libgodot_ios.mm
+@@ -0,0 +1,83 @@
++/**************************************************************************/
++/*  libgodot_ios.mm                                                       */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++#import "os_ios.h"
++
++#include "core/extension/godot_instance.h"
++#include "core/extension/libgodot.h"
++#include "main/main.h"
++#include "servers/display/display_server_offscreen.h"
++
++static GodotInstance *instance = nullptr;
++
++// An exported project defines these for its iOS plugins. A host that has none needs no definition of its own.
++__attribute__((weak)) void godot_apple_embedded_plugins_initialize() {}
++__attribute__((weak)) void godot_apple_embedded_plugins_deinitialize() {}
++
++// The host application owns UIApplication and its views: Godot is set up without its app delegate or view controller,
++// which the offscreen display server does not need.
++GDExtensionObjectPtr libgodot_create_godot_instance(int p_argc, char *p_argv[], GDExtensionInitializationFunction p_init_func) {
++	ERR_FAIL_COND_V_MSG(instance != nullptr, nullptr, "Only one Godot Instance may be created.");
++
++	OS_IOS *os = new OS_IOS();
++	DisplayServerOffscreen::register_offscreen_driver();
++
++	@autoreleasepool {
++		Error err = Main::setup(p_argv[0], p_argc - 1, &p_argv[1], false);
++		if (err != OK) {
++			delete os;
++			return nullptr;
++		}
++
++		instance = memnew(GodotInstance);
++		if (!instance->initialize(p_init_func)) {
++			memdelete(instance);
++			instance = nullptr;
++			Main::cleanup(true);
++			delete os;
++			return nullptr;
++		}
++
++		os->initialize_modules();
++
++		return (GDExtensionObjectPtr)instance;
++	}
++}
++
++void libgodot_destroy_godot_instance(GDExtensionObjectPtr p_godot_instance) {
++	GodotInstance *godot_instance = (GodotInstance *)p_godot_instance;
++	if (instance == godot_instance) {
++		godot_instance->stop();
++		memdelete(godot_instance);
++		instance = nullptr;
++
++		Main::cleanup(true);
++		delete OS::get_singleton();
++	}
++}

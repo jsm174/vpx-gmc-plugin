@@ -1,0 +1,176 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:42:52 +0200
+Subject: [PATCH 05/10] LibGodot: Clean up rendering state for reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#124003, unmerged; applied to 4.8-stable)
+---
+ scene/resources/3d/sky_material.cpp           |  3 ++
+ .../rendering/renderer_rd/environment/sky.cpp | 30 +++++++++++++++----
+ .../storage_rd/material_storage.cpp           | 22 ++++++++++++++
+ .../renderer_rd/storage_rd/material_storage.h |  1 +
+ .../rendering/rendering_server_default.cpp    | 20 +++++++++++++
+ 5 files changed, 70 insertions(+), 6 deletions(-)
+
+diff --git a/scene/resources/3d/sky_material.cpp b/scene/resources/3d/sky_material.cpp
+index 823167a0ae..4d0ea9b8d9 100644
+--- a/scene/resources/3d/sky_material.cpp
++++ b/scene/resources/3d/sky_material.cpp
+@@ -294,6 +294,7 @@ void ProceduralSkyMaterial::cleanup_shader() {
+ 		if (shader_cache[i].is_valid()) {
+ 			RS::get_singleton()->free_rid(shader_cache[i]);
+ 		}
++		shader_cache[i] = RID();
+ 	}
+ }
+ 
+@@ -484,6 +485,7 @@ void PanoramaSkyMaterial::cleanup_shader() {
+ 		if (shader_cache[i].is_valid()) {
+ 			RS::get_singleton()->free_rid(shader_cache[i]);
+ 		}
++		shader_cache[i] = RID();
+ 	}
+ }
+ 
+@@ -726,6 +728,7 @@ void PhysicalSkyMaterial::cleanup_shader() {
+ 		if (shader_cache[i].is_valid()) {
+ 			RS::get_singleton()->free_rid(shader_cache[i]);
+ 		}
++		shader_cache[i] = RID();
+ 	}
+ }
+ 
+diff --git a/servers/rendering/renderer_rd/environment/sky.cpp b/servers/rendering/renderer_rd/environment/sky.cpp
+index 82c6b6003b..2b04a5195d 100644
+--- a/servers/rendering/renderer_rd/environment/sky.cpp
++++ b/servers/rendering/renderer_rd/environment/sky.cpp
+@@ -955,17 +955,35 @@ void SkyRD::set_texture_format(RD::DataFormat p_texture_format) {
+ SkyRD::~SkyRD() {
+ 	// cleanup anything created in init...
+ 	RendererRD::MaterialStorage *material_storage = RendererRD::MaterialStorage::get_singleton();
++	if (material_storage) {
++		material_storage->free_shader_type_resources(RendererRD::MaterialStorage::SHADER_TYPE_SKY);
++	}
+ 
+-	SkyMaterialData *md = static_cast<SkyMaterialData *>(material_storage->material_get_data(sky_shader.default_material, RendererRD::MaterialStorage::SHADER_TYPE_SKY));
+-	sky_shader.shader.version_free(md->shader_data->version);
++	SkyMaterialData *md = nullptr;
++	if (material_storage && material_storage->owns_material(sky_shader.default_material)) {
++		md = static_cast<SkyMaterialData *>(material_storage->material_get_data(sky_shader.default_material, RendererRD::MaterialStorage::SHADER_TYPE_SKY));
++	}
++	if (md != nullptr && md->shader_data != nullptr && md->shader_data->version.is_valid()) {
++		sky_shader.shader.version_free(md->shader_data->version);
++	}
+ 	RD::get_singleton()->free_rid(sky_scene_state.directional_light_buffer);
+ 	RD::get_singleton()->free_rid(sky_scene_state.uniform_buffer);
+ 	memdelete_arr(sky_scene_state.directional_lights);
+ 	memdelete_arr(sky_scene_state.last_frame_directional_lights);
+-	material_storage->shader_free(sky_shader.default_shader);
+-	material_storage->material_free(sky_shader.default_material);
+-	material_storage->shader_free(sky_scene_state.fog_shader);
+-	material_storage->material_free(sky_scene_state.fog_material);
++	if (material_storage) {
++		if (material_storage->owns_shader(sky_shader.default_shader)) {
++			material_storage->shader_free(sky_shader.default_shader);
++		}
++		if (material_storage->owns_material(sky_shader.default_material)) {
++			material_storage->material_free(sky_shader.default_material);
++		}
++		if (material_storage->owns_shader(sky_scene_state.fog_shader)) {
++			material_storage->shader_free(sky_scene_state.fog_shader);
++		}
++		if (material_storage->owns_material(sky_scene_state.fog_material)) {
++			material_storage->material_free(sky_scene_state.fog_material);
++		}
++	}
+ 
+ 	if (RD::get_singleton()->uniform_set_is_valid(sky_scene_state.uniform_set)) {
+ 		RD::get_singleton()->free_rid(sky_scene_state.uniform_set);
+diff --git a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+index 05f9d8841a..1867740984 100644
+--- a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+@@ -2400,6 +2400,28 @@ void MaterialStorage::shader_set_data_request_function(ShaderType p_shader_type,
+ 	shader_data_request_func[p_shader_type] = p_function;
+ }
+ 
++void MaterialStorage::free_shader_type_resources(ShaderType p_shader_type) {
++	ERR_FAIL_INDEX(p_shader_type, SHADER_TYPE_MAX);
++
++	const LocalVector<RID> materials = material_owner.get_owned_list();
++	for (const RID &material_rid : materials) {
++		Material *material = material_owner.get_or_null(material_rid);
++		if (material == nullptr || material->shader_type != p_shader_type) {
++			continue;
++		}
++		material_free(material_rid);
++	}
++
++	const LocalVector<RID> shaders = shader_owner.get_owned_list();
++	for (const RID &shader_rid : shaders) {
++		Shader *shader = shader_owner.get_or_null(shader_rid);
++		if (shader == nullptr || shader->type != p_shader_type) {
++			continue;
++		}
++		shader_free(shader_rid);
++	}
++}
++
+ MaterialStorage::ShaderData *MaterialStorage::shader_get_data(RID p_shader) const {
+ 	Shader *shader = shader_owner.get_or_null(p_shader);
+ 	ERR_FAIL_NULL_V(shader, nullptr);
+diff --git a/servers/rendering/renderer_rd/storage_rd/material_storage.h b/servers/rendering/renderer_rd/storage_rd/material_storage.h
+index 1d2cec36ee..d2b323606b 100644
+--- a/servers/rendering/renderer_rd/storage_rd/material_storage.h
++++ b/servers/rendering/renderer_rd/storage_rd/material_storage.h
+@@ -474,6 +474,7 @@ public:
+ 	virtual RID shader_get_default_texture_parameter(RID p_shader, const StringName &p_name, int p_index) const override;
+ 	virtual Variant shader_get_parameter_default(RID p_shader, const StringName &p_param) const override;
+ 	void shader_set_data_request_function(ShaderType p_shader_type, ShaderDataRequestFunction p_function);
++	void free_shader_type_resources(ShaderType p_shader_type);
+ 	ShaderData *shader_get_data(RID p_shader) const;
+ 
+ 	virtual RenderingServerTypes::ShaderNativeSourceCode shader_get_native_source_code(RID p_shader) const override;
+diff --git a/servers/rendering/rendering_server_default.cpp b/servers/rendering/rendering_server_default.cpp
+index 2d83384940..979d909ce5 100644
+--- a/servers/rendering/rendering_server_default.cpp
++++ b/servers/rendering/rendering_server_default.cpp
+@@ -266,11 +266,31 @@ void RenderingServerDefault::_finish() {
+ 
+ 	RSG::canvas->finalize();
+ 	memdelete(RSG::canvas);
++	RSG::canvas = nullptr;
++
+ 	RSG::rasterizer->finalize();
+ 	memdelete(RSG::viewport);
++	RSG::viewport = nullptr;
++
+ 	memdelete(RSG::rasterizer);
++	RSG::rasterizer = nullptr;
+ 	memdelete(RSG::scene);
++	RSG::scene = nullptr;
++
+ 	memdelete(RSG::camera_attributes);
++	RSG::camera_attributes = nullptr;
++
++	RSG::threaded = false;
++
++	RSG::utilities = nullptr;
++	RSG::light_storage = nullptr;
++	RSG::material_storage = nullptr;
++	RSG::mesh_storage = nullptr;
++	RSG::particles_storage = nullptr;
++	RSG::texture_storage = nullptr;
++	RSG::gi = nullptr;
++	RSG::fog = nullptr;
++	RSG::canvas_render = nullptr;
+ }
+ 
+ void RenderingServerDefault::init() {

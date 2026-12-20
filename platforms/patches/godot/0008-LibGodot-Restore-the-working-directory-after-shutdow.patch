@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:42:52 +0200
+Subject: [PATCH 08/10] LibGodot: Restore the working directory after shutdown
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#124006, unmerged; applied to 4.8-stable)
+---
+ main/main.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/main/main.cpp b/main/main.cpp
+index 68092e6b74..b37c8bf2c5 100644
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -177,6 +177,9 @@ static PackedData *packed_data = nullptr;
+ static ZipArchive *zip_packed_data = nullptr;
+ #endif
+ static MessageQueue *message_queue = nullptr;
++#ifdef LIBGODOT_ENABLED
++static String original_cwd;
++#endif
+ 
+ #if defined(STEAMAPI_ENABLED)
+ static SteamTracker *steam_tracker = nullptr;
+@@ -993,6 +996,10 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+ 
+ 	OS::get_singleton()->initialize();
+ 
++#ifdef LIBGODOT_ENABLED
++	original_cwd = OS::get_singleton()->get_cwd();
++#endif
++
+ 	CoreGlobals::print_ready = true;
+ 
+ #if !defined(OVERRIDE_PATH_ENABLED) && !defined(TOOLS_ENABLED)
+@@ -5395,6 +5402,9 @@ void Main::cleanup(bool p_force) {
+ 	memdelete(camera_server);
+ 	camera_server = nullptr;
+ 
++#ifdef LIBGODOT_ENABLED
++	OS::get_singleton()->set_cwd(original_cwd);
++#endif
+ 	OS::get_singleton()->finalize();
+ 
+ 	finalize_display();

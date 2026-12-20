@@ -1,0 +1,334 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 17 Sep 2026 15:27:53 +0200
+Subject: [PATCH 09/10] LibGodot: Support class and StringName reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#123720, unmerged; applied to 4.8-stable)
+---
+ core/object/class_db.cpp    |  6 ++++-
+ core/object/class_db.h      |  5 +++-
+ core/object/object.cpp      | 13 ++++++----
+ core/object/object.h        | 26 +++++++++++++++-----
+ core/string/string_name.cpp | 48 +++++++++++++++++++++----------------
+ core/string/string_name.h   | 19 +++++++++++++--
+ 6 files changed, 82 insertions(+), 35 deletions(-)
+
+diff --git a/core/object/class_db.cpp b/core/object/class_db.cpp
+index 2d520d098a..dda03bc90f 100644
+--- a/core/object/class_db.cpp
++++ b/core/object/class_db.cpp
+@@ -882,7 +882,7 @@ bool ClassDB::is_gdextension(const StringName &p_class) {
+ 	return false;
+ }
+ 
+-void ClassDB::_add_class(GDType &p_class, const GDType *p_inherits) {
++void ClassDB::_add_class(GDType &p_class, const GDType *p_inherits, void (*p_deinit_func)(bool deinit)) {
+ 	Locker::Lock lock(Locker::STATE_WRITE);
+ 
+ 	const StringName &name = p_class.get_name();
+@@ -892,6 +892,7 @@ void ClassDB::_add_class(GDType &p_class, const GDType *p_inherits) {
+ 	classes[name] = ClassInfo();
+ 	ClassInfo &ti = classes[name];
+ 	ti.gdtype = &p_class;
++	ti.deinit_func = p_deinit_func;
+ 	ti.api = current_api;
+ 
+ 	if (p_inherits) {
+@@ -2081,6 +2082,9 @@ void ClassDB::cleanup() {
+ 			WARN_PRINT(vformat("Extension class '%s' is still registered at exit; its GDExtension did not unregister it.", E.key));
+ 			gdtype_leaked_autorelease_pool.push_back(E.value.gdtype); // We created it; we need to clear it.
+ 		}
++		if (E.value.deinit_func) {
++			E.value.deinit_func(true);
++		}
+ 	}
+ 
+ 	classes.clear();
+diff --git a/core/object/class_db.h b/core/object/class_db.h
+index 07498e0fd6..dec4748123 100644
+--- a/core/object/class_db.h
++++ b/core/object/class_db.h
+@@ -145,6 +145,9 @@ public:
+ 		bool is_runtime = false;
+ 		// The bool argument indicates the need to postinitialize.
+ 		Object *(*creation_func)(bool) = nullptr;
++		void (*deinit_func)(bool deinit) = nullptr;
++		ClassInfo() {}
++		~ClassInfo() {}
+ 	};
+ 
+ 	template <typename T>
+@@ -199,7 +202,7 @@ public:
+ 	static APIType current_api;
+ 	static HashMap<APIType, uint32_t> api_hashes_cache;
+ 
+-	static void _add_class(GDType &p_class, const GDType *p_inherits);
++	static void _add_class(GDType &p_class, const GDType *p_inherits, void (*p_deinit_func)(bool deinit) = nullptr);
+ 
+ 	static HashMap<StringName, HashMap<StringName, Variant>> default_values;
+ 	static HashSet<StringName> default_values_cached;
+diff --git a/core/object/object.cpp b/core/object/object.cpp
+index 1763dd7cb6..c3a787173f 100644
+--- a/core/object/object.cpp
++++ b/core/object/object.cpp
+@@ -1769,8 +1769,13 @@ Variant Object::_get_indexed_bind(const NodePath &p_name) const {
+ 	return get_indexed(p_name.get_as_property_path().get_subnames());
+ }
+ 
+-void Object::initialize_class() {
++void Object::initialize_class(bool p_deinit) {
+ 	static SafeFlag initialized;
++	if (p_deinit) {
++		initialized.clear();
++		get_gdtype_static_mutable(p_deinit);
++		return;
++	}
+ 	if (likely(initialized.is_set())) {
+ 		return;
+ 	}
+@@ -1781,7 +1786,7 @@ void Object::initialize_class() {
+ 		// Initialized on another thread while we were waiting.
+ 		return;
+ 	}
+-	_add_class_to_classdb(get_gdtype_static_mutable(), nullptr);
++	_add_class_to_classdb(get_gdtype_static_mutable(), nullptr, Object::initialize_class);
+ 	get_gdtype_static_mutable().initialize();
+ 	_bind_methods();
+ 	_bind_compatibility_methods();
+@@ -1858,8 +1863,8 @@ void Object::_clear_internal_resource_paths(const Variant &p_var) {
+ 	}
+ }
+ 
+-void Object::_add_class_to_classdb(GDType &p_type, const GDType *p_inherits) {
+-	ClassDB::_add_class(p_type, p_inherits);
++void Object::_add_class_to_classdb(GDType &p_type, const GDType *p_inherits, void (*p_deinit_func)(bool deinit)) {
++	ClassDB::_add_class(p_type, p_inherits, p_deinit_func);
+ }
+ 
+ void Object::_get_property_list_from_classdb(const StringName &p_class, List<PropertyInfo> *p_list, bool p_no_inheritance, const Object *p_validator) {
+diff --git a/core/object/object.h b/core/object/object.h
+index 95481522b7..c7e8212ae8 100644
+--- a/core/object/object.h
++++ b/core/object/object.h
+@@ -248,9 +248,13 @@ private: \
+ 	void operator=(const m_class &p_rval) = delete; \
+ 	friend class ::ClassDB; \
+ \
+-	static GDType &get_gdtype_static_mutable() { \
++	static GDType &get_gdtype_static_mutable(bool p_deinit = false) { \
+ 		static GDType *gdtype = nullptr; \
+ 		static SafeFlag initialized; \
++		if (p_deinit) { \
++			initialized.clear(); \
++			return *gdtype; \
++		} \
+ 		if (likely(initialized.is_set())) { \
+ 			return *gdtype; \
+ 		} \
+@@ -286,8 +290,13 @@ protected: \
+ 	} \
+ \
+ public: \
+-	static void initialize_class() { \
++	static void initialize_class(bool p_deinit = false) { \
+ 		static SafeFlag initialized; \
++		if (p_deinit) { \
++			initialized.clear(); \
++			get_gdtype_static_mutable(p_deinit); \
++			return; \
++		} \
+ 		if (likely(initialized.is_set())) { \
+ 			return; \
+ 		} \
+@@ -298,7 +307,7 @@ public: \
+ 			return; \
+ 		} \
+ 		m_inherits::initialize_class(); \
+-		_add_class_to_classdb(get_gdtype_static_mutable(), &super_type::get_gdtype_static()); \
++		_add_class_to_classdb(get_gdtype_static_mutable(), &super_type::get_gdtype_static(), m_class::initialize_class); \
+ 		get_gdtype_static_mutable().initialize(); \
+ 		if (m_class::_get_bind_methods() != m_inherits::_get_bind_methods()) { \
+ 			_bind_methods(); \
+@@ -453,9 +462,13 @@ private:
+ 	mutable const GDType *_gdtype_ptr = nullptr;
+ 	void _reset_gdtype() const;
+ 
+-	static GDType &get_gdtype_static_mutable() {
++	static GDType &get_gdtype_static_mutable(bool p_deinit = false) {
+ 		static GDType *gdtype = nullptr;
+ 		static SafeFlag initialized;
++		if (p_deinit) {
++			initialized.clear();
++			return *gdtype;
++		}
+ 		if (likely(initialized.is_set())) {
+ 			return *gdtype;
+ 		}
+@@ -595,7 +608,7 @@ protected:
+ 	friend class ::ClassDB;
+ 	friend class PlaceholderExtensionInstance;
+ 
+-	static void _add_class_to_classdb(GDType &p_class, const GDType *p_inherits);
++	static void _add_class_to_classdb(GDType &p_class, const GDType *p_inherits, void (*p_deinit_func)(bool deinit) = nullptr);
+ 	static void _get_property_list_from_classdb(const StringName &p_class, List<PropertyInfo> *p_list, bool p_no_inheritance, const Object *p_validator);
+ 
+ 	bool _disconnect(const StringName &p_signal, const Callable &p_callable, bool p_force = false);
+@@ -622,7 +635,8 @@ protected:
+ #endif
+ 
+ public: // Should be protected, but bug in clang++.
+-	static void initialize_class();
++	static void initialize_class(bool deinit = false);
++
+ 	_FORCE_INLINE_ static void register_custom_data_to_otdb() {}
+ 
+ public:
+diff --git a/core/string/string_name.cpp b/core/string/string_name.cpp
+index 53b847d74d..812ece9c82 100644
+--- a/core/string/string_name.cpp
++++ b/core/string/string_name.cpp
+@@ -30,35 +30,33 @@
+ 
+ #include "string_name.h"
+ 
+-#include "core/os/mutex.h"
+ #include "core/os/os.h"
+ #include "core/string/print_string.h"
+-#include "core/templates/paged_allocator.h"
+ 
+ const StringName StringName::EMPTY;
+ 
+-struct StringName::Table {
+-	constexpr static uint32_t TABLE_BITS = 16;
+-	constexpr static uint32_t TABLE_LEN = 1 << TABLE_BITS;
+-	constexpr static uint32_t TABLE_MASK = TABLE_LEN - 1;
+-
+-	static _Data *table[TABLE_LEN];
+-	static BinaryMutex mutex;
+-	static PagedAllocator<_Data> allocator;
+-	static bool configured;
+-};
+-
+-// Defined out-of-class instead of using static inline so the compiler can
+-// place the table in the zero-fill region (.bss) instead of the initialized
+-// data section (.data). Because the zero-fill region is allocated at runtime,
+-// this shrinks the binary size on disk.
+-StringName::_Data *StringName::Table::table[TABLE_LEN];
+-BinaryMutex StringName::Table::mutex;
+-PagedAllocator<StringName::_Data> StringName::Table::allocator;
+-bool StringName::Table::configured = false;
++StringName::Table::Allocator::~Allocator() {
++#ifdef LIBGODOT_ENABLED
++	Table::configured = false;
++	MutexLock lock(Table::mutex);
++	for (uint32_t i = 0; i < Table::TABLE_LEN; i++) {
++		while (Table::table[i]) {
++			_Data *d = Table::table[i];
++			Table::table[i] = d->next;
++			free(d);
++		}
++	}
++#endif
++}
+ 
+ void StringName::setup() {
++#ifndef LIBGODOT_ENABLED
+ 	ERR_FAIL_COND(Table::configured);
++#else
++	if (Table::configured) {
++		return;
++	}
++#endif
+ 	for (uint32_t i = 0; i < Table::TABLE_LEN; i++) {
+ 		Table::table[i] = nullptr;
+ 	}
+@@ -92,12 +90,17 @@ void StringName::cleanup() {
+ 			} else if (data[i]->debug_references < 5) {
+ 				rarely_referenced_stringnames += 1;
+ 			}
++			data[i]->debug_references = 0;
+ 		}
+ 
+ 		print_line(vformat("\nOut of %d StringNames, %d StringNames were never referenced during this run (0 times) (%.2f%%).", data_size, unreferenced_stringnames, unreferenced_stringnames / float(data_size) * 100));
+ 		print_line(vformat("Out of %d StringNames, %d StringNames were rarely referenced during this run (1-4 times) (%.2f%%).", data_size, rarely_referenced_stringnames, rarely_referenced_stringnames / float(data_size) * 100));
+ 	}
+ #endif
++
++#ifdef LIBGODOT_ENABLED
++	return;
++#else
+ 	int lost_strings = 0;
+ 	for (uint32_t i = 0; i < Table::TABLE_LEN; i++) {
+ 		while (Table::table[i]) {
+@@ -118,6 +121,7 @@ void StringName::cleanup() {
+ 		print_verbose(vformat("StringName: %d unclaimed string names at exit.", lost_strings));
+ 	}
+ 	Table::configured = false;
++#endif
+ }
+ 
+ void StringName::unref() {
+@@ -131,9 +135,11 @@ void StringName::unref() {
+ 	if (_data && _data->refcount.unref()) {
+ 		MutexLock lock(Table::mutex);
+ 
++#ifndef LIBGODOT_ENABLED
+ 		if (CoreGlobals::leak_reporting_enabled && _data->static_count.get() > 0) {
+ 			ERR_PRINT("BUG: Unreferenced static string to 0: " + _data->name);
+ 		}
++#endif
+ 		if (_data->prev) {
+ 			_data->prev->next = _data->next;
+ 		} else {
+diff --git a/core/string/string_name.h b/core/string/string_name.h
+index 1f9abfece2..93c1eee776 100644
+--- a/core/string/string_name.h
++++ b/core/string/string_name.h
+@@ -30,7 +30,9 @@
+ 
+ #pragma once
+ 
++#include "core/os/mutex.h"
+ #include "core/string/ustring.h"
++#include "core/templates/paged_allocator.h"
+ #include "core/templates/safe_refcount.h"
+ 
+ #define UNIQUE_NODE_PREFIX "%"
+@@ -47,8 +49,6 @@ class Main;
+  * https://docs.godotengine.org/en/latest/engine_details/architecture/core_types.html#containers
+  */
+ class [[nodiscard]] _WARN_UNUSED_ StringName {
+-	struct Table;
+-
+ 	struct _Data {
+ 		SafeRefCount refcount;
+ 		SafeNumeric<uint32_t> static_count;
+@@ -62,6 +62,21 @@ class [[nodiscard]] _WARN_UNUSED_ StringName {
+ 		_Data *next = nullptr;
+ 	};
+ 
++	struct Table {
++		constexpr static uint32_t TABLE_BITS = 16;
++		constexpr static uint32_t TABLE_LEN = 1 << TABLE_BITS;
++		constexpr static uint32_t TABLE_MASK = TABLE_LEN - 1;
++
++		struct Allocator : public PagedAllocator<_Data> {
++			~Allocator();
++		};
++
++		static inline _Data *table[TABLE_LEN];
++		static inline BinaryMutex mutex;
++		static inline Allocator allocator;
++		static inline bool configured = false;
++	};
++
+ 	_Data *_data = nullptr;
+ 
+ 	void unref();

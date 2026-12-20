@@ -1,0 +1,182 @@
+name: build
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: gmc-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.config }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025-vs2026, platform: windows, arch: x64, config: Release }
+          - { os: macos-15, platform: macos, arch: arm64, config: Release }
+          - { os: macos-15, platform: ios, arch: arm64, config: Release }
+          - { os: ubuntu-24.04, platform: linux, arch: x64, config: Release }
+          - { os: ubuntu-24.04-arm, platform: linux, arch: aarch64, config: Release }
+          - { os: ubuntu-24.04, platform: android, arch: arm64-v8a, config: Release }
+    env:
+      ANDROID_NDK: /usr/local/lib/android/sdk/ndk/29.0.14206865
+      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/29.0.14206865
+      ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/29.0.14206865
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - name: Install SCons
+        run: |
+          python -m pip install scons zstandard
+      - if: matrix.platform == 'android'
+        name: Install Android NDK
+        run: |
+          if [ ! -d "${ANDROID_NDK_ROOT}" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865"
+          fi
+      - name: Version
+        run: |
+          VERSION_MAJOR=$(grep -Eo "GMC_PLUGIN_VERSION_MAJOR\s+[0-9]+" src/GMCVersion.h | grep -Eo "[0-9]+$")
+          VERSION_MINOR=$(grep -Eo "GMC_PLUGIN_VERSION_MINOR\s+[0-9]+" src/GMCVersion.h | grep -Eo "[0-9]+$")
+          VERSION_PATCH=$(grep -Eo "GMC_PLUGIN_VERSION_PATCH\s+[0-9]+" src/GMCVersion.h | grep -Eo "[0-9]+$")
+          VERSION="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
+          SHA_SHORT=$(git rev-parse --short "${GITHUB_SHA}")
+          echo "ARTIFACT_NAME=vpx-gmc-plugin-${VERSION}-${SHA_SHORT}-${{ matrix.platform }}-${{ matrix.arch }}" >> $GITHUB_ENV
+      - name: Calculate external cache hash
+        run: |
+          echo "EXT_HASH=$(cat platforms/config.sh platforms/${{ matrix.platform }}-${{ matrix.arch }}/external.sh platforms/patches/godot/*.patch | sha256sum | cut -c1-12)" >> $GITHUB_ENV
+      - name: Restore external cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            third-party/include/plugins
+            third-party/include/godot
+            third-party/runtime-libs/${{ matrix.platform }}-${{ matrix.arch }}
+          key: ${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.config }}-external-${{ env.EXT_HASH }}
+      - name: Build external cache
+        run: |
+          BUILD_TYPE=${{ matrix.config }} ./platforms/${{ matrix.platform }}-${{ matrix.arch }}/external.sh
+      - if: github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        name: Save external cache
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            third-party/include/plugins
+            third-party/include/godot
+            third-party/runtime-libs/${{ matrix.platform }}-${{ matrix.arch }}
+          key: ${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.config }}-external-${{ env.EXT_HASH }}
+      - name: Build
+        run: |
+          CMAKE_ARGS="-DPLATFORM=${{ matrix.platform }} -DARCH=${{ matrix.arch }}"
+          if [[ "${{ matrix.platform }}" == "windows" ]]; then
+            cmake ${CMAKE_ARGS} -G "Visual Studio 18 2026" -A x64 -B build/${{ matrix.config }}
+            cmake --build build/${{ matrix.config }} --config ${{ matrix.config }} --parallel
+          elif [[ "${{ matrix.platform }}" == "macos" || "${{ matrix.platform }}" == "ios" ]]; then
+            cmake ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=${{ matrix.config }} -B build/${{ matrix.config }}
+            cmake --build build/${{ matrix.config }} -- -j$(sysctl -n hw.ncpu)
+          elif [[ "${{ matrix.platform }}" == "android" ]]; then
+            cmake ${CMAKE_ARGS} -DCMAKE_ANDROID_NDK=${ANDROID_NDK_ROOT} -DCMAKE_BUILD_TYPE=${{ matrix.config }} -B build/${{ matrix.config }}
+            cmake --build build/${{ matrix.config }} -- -j$(nproc)
+          else
+            cmake ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=${{ matrix.config }} -B build/${{ matrix.config }}
+            cmake --build build/${{ matrix.config }} -- -j$(nproc)
+          fi
+      - if: matrix.platform == 'macos' && vars.MACOS_CODESIGN == '1' && github.event_name != 'pull_request'
+        name: Code signing and notarization
+        working-directory: build/${{ matrix.config }}
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+          echo "${{ secrets.MACOS_CODESIGN_P12 }}" | base64 --decode > $RUNNER_TEMP/certificate.p12
+          security create-keychain -p "${{ secrets.MACOS_CODESIGN_P12_PASSWORD }}" $KEYCHAIN_PATH
+          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+          security unlock-keychain -p "${{ secrets.MACOS_CODESIGN_P12_PASSWORD }}" $KEYCHAIN_PATH
+          security import $RUNNER_TEMP/certificate.p12 -P "${{ secrets.MACOS_CODESIGN_P12_PASSWORD }}" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+          security list-keychain -d user -s $KEYCHAIN_PATH
+          codesign --verbose --timestamp --options runtime --force \
+            --sign "${{ secrets.MACOS_CODESIGN_DEVELOPER_ID }}" \
+            gmc/libgodot.dylib gmc/plugin-gmc.dylib
+          ditto -c -k --keepParent gmc gmc-notarize.zip
+          xcrun notarytool submit gmc-notarize.zip \
+            --wait \
+            --apple-id "${{ secrets.MACOS_CODESIGN_APPLE_ID }}" \
+            --password "${{ secrets.MACOS_CODESIGN_PASSWORD }}" \
+            --team-id "${{ secrets.MACOS_CODESIGN_TEAM_ID }}"
+          rm gmc-notarize.zip
+      - name: Package
+        working-directory: build/${{ matrix.config }}
+        run: |
+          if [[ "${{ matrix.platform }}" == "windows" ]]; then
+            7z a -r ${ARTIFACT_NAME}.zip gmc
+          else
+            tar czf ${ARTIFACT_NAME}.tar.gz gmc
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: build/${{ matrix.config }}/${{ env.ARTIFACT_NAME }}.*
+          if-no-files-found: error
+          archive: false
+
+  release:
+    name: Publish release
+    if: github.event_name == 'push' && github.repository == 'vpinball/vpx-gmc-plugin'
+    runs-on: ubuntu-24.04
+    needs: [ build ]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: vpx-gmc-plugin-*
+          skip-decompress: true
+      - name: Stage release assets
+        run: |
+          mkdir release
+          find artifacts -type f \( -name "*.zip" -o -name "*.tar.gz" \) -exec cp {} release/ \;
+          ls -l release
+      - name: Publish release
+        run: |
+          if [[ "$(gh api "repos/${{ github.repository }}/commits/master" --jq .sha)" != "${GITHUB_SHA}" ]]; then
+            echo "master has moved past ${GITHUB_SHA::7}, not publishing this build"
+            exit 0
+          fi
+          RELEASE_TAG=latest
+          TITLE="Latest build ${GITHUB_SHA::7}"
+          cat > notes.md <<NOTES
+          Rolling build of \`master\`, replaced on every successful push.
+
+          \`libgodot\` in these archives is a patched build of Godot. See [Godot patches](https://github.com/${{ github.repository }}/blob/master/docs/godot-patches.md).
+          NOTES
+          # The tag outlives its release when that release is turned into a version (its tag renamed), so it is moved either way
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/${RELEASE_TAG}" -f sha="${GITHUB_SHA}" -F force=true \
+            || gh api "repos/${{ github.repository }}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${GITHUB_SHA}"
+          if gh release view "${RELEASE_TAG}" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            gh release view "${RELEASE_TAG}" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | while read -r ASSET; do
+              gh release delete-asset "${RELEASE_TAG}" "${ASSET}" --yes --repo "${{ github.repository }}"
+            done
+            gh release upload "${RELEASE_TAG}" release/* --repo "${{ github.repository }}"
+            gh release edit "${RELEASE_TAG}" --title "${TITLE}" --notes-file notes.md --prerelease --repo "${{ github.repository }}"
+          else
+            gh release create "${RELEASE_TAG}" release/* --verify-tag --title "${TITLE}" --notes-file notes.md --prerelease --repo "${{ github.repository }}"
+          fi

@@ -1,0 +1,393 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vpx-gmc-plugin <vpx-gmc-plugin@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 00:00:00 +0000
+Subject: [PATCH 12/12] LibGodot: Android entry point without the Java
+ library
+
+---
+ core/extension/libgodot.h                |  10 +++
+ platform/android/SCsub                   |  22 ++++++
+ platform/android/api/api.cpp             |   5 +-
+ platform/android/detect.py               |   2 +-
+ platform/android/libgodot_android.cpp    |  82 +++++++++++++++++++++
+ platform/android/os_android_headless.cpp | 121 +++++++++++++++++++++++++++++++
+ platform/android/os_android_headless.h   |  66 +++++++++++++++++
+ 7 files changed, 306 insertions(+), 2 deletions(-)
+
+diff --git a/core/extension/libgodot.h b/core/extension/libgodot.h
+index 29bc18e3c4..c39f405c47 100644
+--- a/core/extension/libgodot.h
++++ b/core/extension/libgodot.h
+@@ -92,6 +92,16 @@ LIBGODOT_API void libgodot_use_host_audio(int p_mix_rate);
+  */
+ LIBGODOT_API int libgodot_mix_audio(int p_frames, int32_t *p_buffer);
+ 
++/**
++ * @name libgodot_android_set_data_dir
++ *
++ * Android only. Sets the directory Godot keeps its user data, configuration and caches in, for hosts that create the
++ * instance without Godot's Java library. Call before creating the instance.
++ *
++ * @param p_path An absolute path the process can write to.
++ */
++LIBGODOT_API void libgodot_android_set_data_dir(const char *p_path);
++
+ #ifdef __cplusplus
+ }
+ #endif // __cplusplus
+diff --git a/platform/android/SCsub b/platform/android/SCsub
+index 68521fa56b..f56d75c356 100644
+--- a/platform/android/SCsub
++++ b/platform/android/SCsub
+@@ -12,6 +12,8 @@ Import("env")
+ 
+ android_files = [
+     "os_android.cpp",
++    "os_android_headless.cpp",
++    "libgodot_android.cpp",
+     "android_input_handler.cpp",
+     "file_access_android.cpp",
+     "file_access_filesystem_jandroid.cpp",
+@@ -47,6 +49,26 @@ env_thirdparty.disable_warnings()
+ thirdparty_obj = env_thirdparty.SharedObject("#thirdparty/misc/ifaddrs-android.cc")
+ android_objects.append(thirdparty_obj)
+ 
++
++
++# One archive of the platform objects and Godot's own libraries, for a LibGodot host that links Godot into its library
++def combine_libs_android(target, source, env):
++    import subprocess
++
++    script = "create " + target[0].abspath + "\n"
++    for lib in source:
++        script += ("addlib " if lib.abspath.endswith(".a") else "addmod ") + lib.abspath + "\n"
++    script += "save\nend\n"
++    subprocess.run([env.subst("$AR"), "-M"], input=script.encode(), check=True)
++
++
++if env["library_type"] == "static_library":
++    godot_libs = [lib for lib in Flatten(env_android["LIBS"]) if not isinstance(lib, str)]
++    env_android.CommandNoCache(
++        "#bin/libgodot" + env_android["LIBSUFFIX"], android_objects + godot_libs, env.Run(combine_libs_android)
++    )
++    Return()
++
+ # FIXME: Hardcoded to bin to ensure the directory exists if not redirecting build objects.
+ lib = env_android.add_shared_library("#bin/libgodot", android_objects, redirect_build_objects=False)
+ 
+diff --git a/platform/android/api/api.cpp b/platform/android/api/api.cpp
+index d2ed2c65e5..2f4916567f 100644
+--- a/platform/android/api/api.cpp
++++ b/platform/android/api/api.cpp
+@@ -50,7 +50,10 @@ void register_android_api() {
+ 	GDREGISTER_CLASS(JavaClass);
+ 	GDREGISTER_CLASS(JavaObject);
+ 	GDREGISTER_CLASS(JavaClassWrapper);
+-	Engine::get_singleton()->add_singleton(Engine::Singleton("JavaClassWrapper", JavaClassWrapper::get_singleton()));
++	// Without Godot's Java library (a LibGodot host), there is no wrapper
++	if (JavaClassWrapper::get_singleton()) {
++		Engine::get_singleton()->add_singleton(Engine::Singleton("JavaClassWrapper", JavaClassWrapper::get_singleton()));
++	}
+ }
+ 
+ void unregister_android_api() {
+diff --git a/platform/android/detect.py b/platform/android/detect.py
+index 42c9cefa96..b3a5523886 100644
+--- a/platform/android/detect.py
++++ b/platform/android/detect.py
+@@ -102,7 +102,7 @@ def get_flags():
+     return {
+         "arch": "arm64",
+         "target": "template_debug",
+-        "supported": ["mono"],
++        "supported": ["mono", "library"],
+     }
+ 
+ 
+diff --git a/platform/android/libgodot_android.cpp b/platform/android/libgodot_android.cpp
+new file mode 100644
+index 0000000000..a8d46cb02e
+--- /dev/null
++++ b/platform/android/libgodot_android.cpp
+@@ -0,0 +1,82 @@
++/**************************************************************************/
++/*  libgodot_android.cpp                                                  */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++
++#include "os_android_headless.h"
++
++#include "core/extension/godot_instance.h"
++#include "core/extension/libgodot.h"
++#include "main/main.h"
++#include "servers/display/display_server_offscreen.h"
++
++static GodotInstance *instance = nullptr;
++static String data_dir;
++
++void libgodot_android_set_data_dir(const char *p_path) {
++	data_dir = String::utf8(p_path);
++}
++
++// Godot's Android platform is set up from its Java library. This entry point uses none of it: the host gives a
++// directory Godot may write to, starts a pack or project that is on the file system, and renders offscreen.
++GDExtensionObjectPtr libgodot_create_godot_instance(int p_argc, char *p_argv[], GDExtensionInitializationFunction p_init_func) {
++	ERR_FAIL_COND_V_MSG(instance != nullptr, nullptr, "Only one Godot Instance may be created.");
++	ERR_FAIL_COND_V_MSG(data_dir.is_empty(), nullptr, "Call libgodot_android_set_data_dir before creating the Godot instance.");
++
++	new OS_AndroidHeadless(data_dir);
++	DisplayServerOffscreen::register_offscreen_driver();
++
++	Error err = Main::setup(p_argv[0], p_argc - 1, &p_argv[1], false);
++	if (err != OK) {
++		delete OS::get_singleton();
++		return nullptr;
++	}
++
++	instance = memnew(GodotInstance);
++	if (!instance->initialize(p_init_func)) {
++		memdelete(instance);
++		instance = nullptr;
++		Main::cleanup(true);
++		delete OS::get_singleton();
++		return nullptr;
++	}
++
++	return (GDExtensionObjectPtr)instance;
++}
++
++void libgodot_destroy_godot_instance(GDExtensionObjectPtr p_godot_instance) {
++	GodotInstance *godot_instance = (GodotInstance *)p_godot_instance;
++	if (instance == godot_instance) {
++		godot_instance->stop();
++		memdelete(godot_instance);
++		instance = nullptr;
++
++		Main::cleanup(true);
++		delete OS::get_singleton();
++	}
++}
+diff --git a/platform/android/os_android_headless.cpp b/platform/android/os_android_headless.cpp
+new file mode 100644
+index 0000000000..0009f6b033
+--- /dev/null
++++ b/platform/android/os_android_headless.cpp
+@@ -0,0 +1,121 @@
++/**************************************************************************/
++/*  os_android_headless.cpp                                               */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++
++#include "os_android_headless.h"
++
++#include "core/io/logger.h"
++#include "core/os/main_loop.h"
++
++#include <android/log.h>
++#include <stdlib.h>
++
++class AndroidHeadlessLogger : public Logger {
++public:
++	virtual void logv(const char *p_format, va_list p_list, bool p_err) override {
++		__android_log_vprint(p_err ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO, "godot", p_format, p_list);
++	}
++};
++
++void OS_AndroidHeadless::initialize() {
++	initialize_core();
++}
++
++void OS_AndroidHeadless::set_main_loop(MainLoop *p_main_loop) {
++	main_loop = p_main_loop;
++}
++
++void OS_AndroidHeadless::delete_main_loop() {
++	if (main_loop) {
++		memdelete(main_loop);
++	}
++	main_loop = nullptr;
++}
++
++MainLoop *OS_AndroidHeadless::get_main_loop() const {
++	return main_loop;
++}
++
++bool OS_AndroidHeadless::_check_internal_feature_support(const String &p_feature) {
++	if (p_feature == "mobile") {
++		return true;
++	}
++#if defined(__aarch64__)
++	if (p_feature == "arm64-v8a" || p_feature == "arm64") {
++		return true;
++	}
++#elif defined(__ARM_ARCH_7A__)
++	if (p_feature == "armeabi-v7a" || p_feature == "armeabi" || p_feature == "arm32") {
++		return true;
++	}
++#endif
++	return false;
++}
++
++String OS_AndroidHeadless::get_name() const {
++	return "Android";
++}
++
++Error OS_AndroidHeadless::get_entropy(uint8_t *r_buffer, int p_bytes) {
++	arc4random_buf(r_buffer, p_bytes);
++	return OK;
++}
++
++Vector<String> OS_AndroidHeadless::get_video_adapter_driver_info() const {
++	return Vector<String>();
++}
++
++String OS_AndroidHeadless::get_data_path() const {
++	return data_dir.path_join("data");
++}
++
++String OS_AndroidHeadless::get_config_path() const {
++	return data_dir.path_join("config");
++}
++
++String OS_AndroidHeadless::get_cache_path() const {
++	return data_dir.path_join("cache");
++}
++
++String OS_AndroidHeadless::get_temp_path() const {
++	return data_dir.path_join("tmp");
++}
++
++String OS_AndroidHeadless::get_user_data_dir(const String &p_user_dir) const {
++	return get_data_path().path_join(p_user_dir);
++}
++
++OS_AndroidHeadless::OS_AndroidHeadless(const String &p_data_dir) {
++	data_dir = p_data_dir;
++
++	Vector<Logger *> loggers;
++	loggers.push_back(memnew(AndroidHeadlessLogger));
++	loggers.push_back(memnew(StdLogger));
++	_set_logger(memnew(CompositeLogger(loggers)));
++}
+diff --git a/platform/android/os_android_headless.h b/platform/android/os_android_headless.h
+new file mode 100644
+index 0000000000..dee2b174ba
+--- /dev/null
++++ b/platform/android/os_android_headless.h
+@@ -0,0 +1,66 @@
++/**************************************************************************/
++/*  os_android_headless.h                                                 */
++/**************************************************************************/
++/*                         This file is part of:                          */
++/*                             GODOT ENGINE                               */
++/*                        https://godotengine.org                         */
++/**************************************************************************/
++/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
++/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
++/*                                                                        */
++/* Permission is hereby granted, free of charge, to any person obtaining  */
++/* a copy of this software and associated documentation files (the        */
++/* "Software"), to deal in the Software without restriction, including    */
++/* without limitation the rights to use, copy, modify, merge, publish,    */
++/* distribute, sublicense, and/or sell copies of the Software, and to     */
++/* permit persons to whom the Software is furnished to do so, subject to  */
++/* the following conditions:                                              */
++/*                                                                        */
++/* The above copyright notice and this permission notice shall be         */
++/* included in all copies or substantial portions of the Software.        */
++/*                                                                        */
++/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
++/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
++/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
++/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
++/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
++/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
++/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
++/**************************************************************************/
++
++#pragma once
++
++#include "drivers/unix/os_unix.h"
++
++class MainLoop;
++
++// An Android OS layer for LibGodot hosts that render offscreen. OS_Android reaches files, directories, sockets and
++// device information through Godot's Java library, which such a host does not have: this one only uses the NDK.
++class OS_AndroidHeadless : public OS_Unix {
++	MainLoop *main_loop = nullptr;
++	String data_dir;
++
++protected:
++	virtual void initialize() override;
++	virtual void initialize_joypads() override {}
++	virtual void set_main_loop(MainLoop *p_main_loop) override;
++	virtual void delete_main_loop() override;
++	virtual void finalize() override {}
++
++	virtual bool _check_internal_feature_support(const String &p_feature) override;
++
++public:
++	virtual MainLoop *get_main_loop() const override;
++
++	virtual String get_name() const override;
++	virtual Error get_entropy(uint8_t *r_buffer, int p_bytes) override;
++	virtual Vector<String> get_video_adapter_driver_info() const override;
++
++	virtual String get_data_path() const override;
++	virtual String get_config_path() const override;
++	virtual String get_cache_path() const override;
++	virtual String get_temp_path() const override;
++	virtual String get_user_data_dir(const String &p_user_dir) const override;
++
++	OS_AndroidHeadless(const String &p_data_dir);
++};

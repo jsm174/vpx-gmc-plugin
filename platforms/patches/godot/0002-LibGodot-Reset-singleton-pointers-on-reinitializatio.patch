@@ -1,0 +1,1620 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gabor Koncz <gabor.koncz@migeran.com>
+Date: Thu, 24 Sep 2026 13:42:52 +0200
+Subject: [PATCH 02/10] LibGodot: Reset singleton pointers on reinitialization
+
+Developed by [Migeran](https://migeran.com)
+Sponsored by [Xibbon Inc.](https://xibbon.com).
+
+Co-Authored-By: Gergely Kis <gergely.kis@migeran.com>
+Co-Authored-By: Roland Vigh <roland.vigh@migeran.com>
+Co-Authored-By: Gabor Pal Korom <gabor.p.korom@migeran.com>
+
+(godotengine/godot#123999, unmerged; applied to 4.8-stable)
+---
+ core/core_bind.cpp                            |  4 +++
+ core/core_bind.h                              | 30 +++++++++++++++++++
+ core/io/file_access_zip.cpp                   |  3 ++
+ core/io/ip.cpp                                |  3 ++
+ core/io/resource_format_binary.cpp            |  6 ++++
+ core/io/resource_format_binary.h              |  1 +
+ core/io/resource_importer.cpp                 |  6 ++++
+ core/io/resource_importer.h                   |  1 +
+ core/io/resource_uid.cpp                      |  6 ++++
+ core/io/resource_uid.h                        |  1 +
+ core/os/midi_driver.cpp                       |  6 ++++
+ core/os/midi_driver.h                         |  2 +-
+ core/string/translation_server.cpp            |  6 ++++
+ core/string/translation_server.h              |  1 +
+ drivers/gles3/rasterizer_gles3.cpp            |  3 ++
+ .../animation_blend_space_1d_editor.cpp       |  6 ++++
+ .../animation_blend_space_1d_editor.h         |  1 +
+ .../animation_blend_space_2d_editor.cpp       |  6 ++++
+ .../animation_blend_space_2d_editor.h         |  1 +
+ .../animation_blend_tree_editor_plugin.cpp    |  6 ++++
+ .../animation_blend_tree_editor_plugin.h      |  1 +
+ .../animation_player_editor_plugin.cpp        |  3 ++
+ .../animation_state_machine_editor.cpp        |  6 ++++
+ .../animation_state_machine_editor.h          |  1 +
+ .../animation_tree_editor_plugin.cpp          |  6 ++++
+ .../animation/animation_tree_editor_plugin.h  |  1 +
+ editor/audio/audio_stream_preview.cpp         |  3 ++
+ .../debug_adapter/debug_adapter_protocol.cpp  |  3 ++
+ editor/debugger/editor_debugger_node.cpp      |  6 ++++
+ editor/debugger/editor_debugger_node.h        |  1 +
+ editor/docks/editor_dock_manager.cpp          |  6 ++++
+ editor/docks/editor_dock_manager.h            |  1 +
+ editor/editor_interface.cpp                   |  1 +
+ editor/editor_undo_redo_manager.cpp           |  3 ++
+ editor/export/editor_export.cpp               |  6 ++++
+ editor/export/editor_export.h                 |  1 +
+ editor/file_system/editor_file_system.cpp     |  3 ++
+ editor/gui/progress_dialog.cpp                |  4 ++-
+ editor/import/3d/scene_import_settings.cpp    |  3 ++
+ .../import/audio_stream_import_settings.cpp   |  6 ++++
+ editor/import/audio_stream_import_settings.h  |  1 +
+ .../import/dynamic_font_import_settings.cpp   |  6 ++++
+ editor/import/dynamic_font_import_settings.h  |  1 +
+ editor/import/fbx_importer_manager.cpp        |  6 ++++
+ editor/import/fbx_importer_manager.h          |  1 +
+ editor/inspector/editor_resource_preview.cpp  |  3 ++
+ editor/run/editor_run_bar.cpp                 |  6 ++++
+ editor/run/editor_run_bar.h                   |  1 +
+ editor/run/run_instances_dialog.cpp           |  6 ++++
+ editor/run/run_instances_dialog.h             |  1 +
+ editor/scene/3d/path_3d_editor_plugin.cpp     |  6 ++++
+ editor/scene/3d/path_3d_editor_plugin.h       |  1 +
+ editor/scene/canvas_item_editor_plugin.cpp    |  6 ++++
+ editor/scene/canvas_item_editor_plugin.h      |  1 +
+ editor/scene/editor_scene_tabs.cpp            |  6 ++++
+ editor/scene/editor_scene_tabs.h              |  1 +
+ editor/scene/gui/control_editor_plugin.cpp    |  6 ++++
+ editor/scene/gui/control_editor_plugin.h      |  1 +
+ editor/settings/editor_build_profile.cpp      |  6 ++++
+ editor/settings/editor_build_profile.h        |  1 +
+ editor/settings/editor_feature_profile.cpp    |  6 ++++
+ editor/settings/editor_feature_profile.h      |  1 +
+ editor/settings/project_settings_editor.cpp   |  6 ++++
+ editor/settings/project_settings_editor.h     |  1 +
+ editor/shader/shader_file_editor_plugin.cpp   |  6 ++++
+ editor/shader/shader_file_editor_plugin.h     |  1 +
+ .../version_control_editor_plugin.cpp         |  3 ++
+ main/performance.cpp                          |  6 ++++
+ main/performance.h                            |  1 +
+ .../gdscript_language_protocol.cpp            |  7 +++++
+ .../gdscript_language_protocol.h              |  4 +--
+ .../editor/editor_import_blend_runner.cpp     |  6 ++++
+ .../gltf/editor/editor_import_blend_runner.h  |  1 +
+ .../godot_physics_server_2d.cpp               |  6 ++++
+ .../godot_physics_server_2d.h                 |  2 +-
+ .../godot_physics_server_3d.cpp               |  6 ++++
+ .../godot_physics_server_3d.h                 |  2 +-
+ .../2d/nav_mesh_generator_2d.cpp              |  3 ++
+ .../3d/nav_mesh_generator_3d.cpp              |  3 ++
+ .../3d/navigation_mesh_generator.cpp          |  3 ++
+ .../navigation_obstacle_3d_editor_plugin.cpp  |  3 ++
+ ...enxr_fb_display_refresh_rate_extension.cpp |  3 ++
+ modules/tilemap/editor/tile_set_editor.cpp    |  6 ++++
+ modules/tilemap/editor/tile_set_editor.h      |  1 +
+ platform/android/api/api.cpp                  |  7 +++++
+ platform/android/api/java_class_wrapper.h     |  1 +
+ platform/android/java_class_wrapper.cpp       |  6 ++++
+ platform/web/api/api.cpp                      |  7 ++++-
+ platform/web/audio_driver_web.h               | 10 +++++++
+ scene/debugger/runtime_node_select.cpp        |  4 +++
+ scene/debugger/scene_debugger.h               |  6 ++++
+ scene/resources/resource_format_text.cpp      |  6 ++++
+ scene/resources/resource_format_text.h        |  1 +
+ servers/audio/audio_driver_dummy.cpp          |  6 ++++
+ servers/audio/audio_driver_dummy.h            |  2 +-
+ .../render_forward_clustered.cpp              |  4 +++
+ .../scene_shader_forward_clustered.cpp        |  4 +++
+ .../forward_mobile/render_forward_mobile.cpp  |  4 +++
+ .../scene_shader_forward_mobile.cpp           |  4 +++
+ .../renderer_rd/framebuffer_cache_rd.cpp      |  3 ++
+ .../renderer_rd/renderer_compositor_rd.cpp    |  2 ++
+ .../renderer_rd/renderer_scene_render_rd.cpp  |  4 +++
+ .../renderer_rd/renderer_scene_render_rd.h    |  1 +
+ .../renderer_rd/uniform_set_cache_rd.cpp      |  3 ++
+ servers/rendering/renderer_scene_cull.cpp     |  4 +++
+ servers/rendering/shader_types.cpp            |  6 ++++
+ servers/rendering/shader_types.h              |  1 +
+ 107 files changed, 405 insertions(+), 9 deletions(-)
+
+diff --git a/core/core_bind.cpp b/core/core_bind.cpp
+index b4223bbd52..af09d29515 100644
+--- a/core/core_bind.cpp
++++ b/core/core_bind.cpp
+@@ -2342,6 +2342,10 @@ EngineDebugger::~EngineDebugger() {
+ 		::EngineDebugger::unregister_message_capture(E.key);
+ 	}
+ 	captures.clear();
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void EngineDebugger::_bind_methods() {
+diff --git a/core/core_bind.h b/core/core_bind.h
+index ded6337d1d..bd82af32bb 100644
+--- a/core/core_bind.h
++++ b/core/core_bind.h
+@@ -89,6 +89,12 @@ public:
+ 	Vector<String> list_directory(const String &p_directory);
+ 
+ 	ResourceLoader() { singleton = this; }
++
++	~ResourceLoader() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ class ResourceSaver : public Object {
+@@ -121,6 +127,12 @@ public:
+ 	ResourceUID::ID get_resource_id_for_path(const String &p_path, bool p_generate = false);
+ 
+ 	ResourceSaver() { singleton = this; }
++
++	~ResourceSaver() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ class Logger : public RefCounted {
+@@ -389,6 +401,12 @@ public:
+ 	TypedArray<Point2i> bresenham_line(const Point2i &p_from, const Point2i &p_to);
+ 
+ 	Geometry2D() { singleton = this; }
++
++	~Geometry2D() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ class Geometry3D : public Object {
+@@ -420,6 +438,12 @@ public:
+ 	Vector<int32_t> tetrahedralize_delaunay(const Vector<Vector3> &p_points);
+ 
+ 	Geometry3D() { singleton = this; }
++
++	~Geometry3D() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ class Marshalls : public Object {
+@@ -645,6 +669,12 @@ public:
+ #endif
+ 
+ 	Engine() { singleton = this; }
++
++	~Engine() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ class EngineDebugger : public Object {
+diff --git a/core/io/file_access_zip.cpp b/core/io/file_access_zip.cpp
+index 38688121ec..bb783fde69 100644
+--- a/core/io/file_access_zip.cpp
++++ b/core/io/file_access_zip.cpp
+@@ -227,6 +227,9 @@ ZipArchive::ZipArchive() {
+ 
+ ZipArchive::~ZipArchive() {
+ 	packages.clear();
++	if (instance == this) {
++		instance = nullptr;
++	}
+ }
+ 
+ Error FileAccessZip::open_internal(const String &p_path, int p_mode_flags) {
+diff --git a/core/io/ip.cpp b/core/io/ip.cpp
+index 72f1d598e4..6f8e411cee 100644
+--- a/core/io/ip.cpp
++++ b/core/io/ip.cpp
+@@ -346,6 +346,9 @@ IP::IP() {
+ }
+ 
+ IP::~IP() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ 	resolver->thread_abort.set();
+ 	resolver->sem.post();
+ 	resolver->thread.wait_to_finish();
+diff --git a/core/io/resource_format_binary.cpp b/core/io/resource_format_binary.cpp
+index 82f41af064..5e3572424d 100644
+--- a/core/io/resource_format_binary.cpp
++++ b/core/io/resource_format_binary.cpp
+@@ -2470,3 +2470,9 @@ void ResourceFormatSaverBinary::get_recognized_extensions(const Ref<Resource> &p
+ ResourceFormatSaverBinary::ResourceFormatSaverBinary() {
+ 	singleton = this;
+ }
++
++ResourceFormatSaverBinary::~ResourceFormatSaverBinary() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/core/io/resource_format_binary.h b/core/io/resource_format_binary.h
+index c289077089..42461c27c1 100644
+--- a/core/io/resource_format_binary.h
++++ b/core/io/resource_format_binary.h
+@@ -190,4 +190,5 @@ public:
+ 	virtual void get_recognized_extensions(const Ref<Resource> &p_resource, List<String> *p_extensions) const override;
+ 
+ 	ResourceFormatSaverBinary();
++	~ResourceFormatSaverBinary();
+ };
+diff --git a/core/io/resource_importer.cpp b/core/io/resource_importer.cpp
+index 41a99df7bd..b948cca5a9 100644
+--- a/core/io/resource_importer.cpp
++++ b/core/io/resource_importer.cpp
+@@ -578,6 +578,12 @@ ResourceFormatImporter::ResourceFormatImporter() {
+ 	singleton = this;
+ }
+ 
++ResourceFormatImporter::~ResourceFormatImporter() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ //////////////
+ 
+ void ResourceImporter::get_build_dependencies(const String &p_path, HashSet<String> *r_dependencies) {
+diff --git a/core/io/resource_importer.h b/core/io/resource_importer.h
+index f32cac6e98..2daed82854 100644
+--- a/core/io/resource_importer.h
++++ b/core/io/resource_importer.h
+@@ -105,6 +105,7 @@ public:
+ 	Error get_resource_import_info(const String &p_path, StringName &r_type, ResourceUID::ID &r_uid, String &r_import_group_file) const;
+ 
+ 	ResourceFormatImporter();
++	~ResourceFormatImporter();
+ };
+ 
+ class ResourceImporter : public RefCounted {
+diff --git a/core/io/resource_uid.cpp b/core/io/resource_uid.cpp
+index d7a7170330..9a48a880d7 100644
+--- a/core/io/resource_uid.cpp
++++ b/core/io/resource_uid.cpp
+@@ -463,3 +463,9 @@ ResourceUID::ResourceUID() {
+ 	ERR_FAIL_COND(singleton != nullptr);
+ 	singleton = this;
+ }
++
++ResourceUID::~ResourceUID() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/core/io/resource_uid.h b/core/io/resource_uid.h
+index 638660b49d..db50bb0712 100644
+--- a/core/io/resource_uid.h
++++ b/core/io/resource_uid.h
+@@ -105,4 +105,5 @@ public:
+ 	static ResourceUID *get_singleton() { return singleton; }
+ 
+ 	ResourceUID();
++	~ResourceUID();
+ };
+diff --git a/core/os/midi_driver.cpp b/core/os/midi_driver.cpp
+index 6c748b1498..9791ad005c 100644
+--- a/core/os/midi_driver.cpp
++++ b/core/os/midi_driver.cpp
+@@ -42,6 +42,12 @@ MIDIDriver::MIDIDriver() {
+ 	singleton = this;
+ }
+ 
++MIDIDriver::~MIDIDriver() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ MIDIDriver::MessageCategory MIDIDriver::Parser::category(uint8_t p_midi_fragment) {
+ 	if (p_midi_fragment >= 0xf8) {
+ 		return MessageCategory::RealTime;
+diff --git a/core/os/midi_driver.h b/core/os/midi_driver.h
+index 77ecccc1fa..c3fdf81c76 100644
+--- a/core/os/midi_driver.h
++++ b/core/os/midi_driver.h
+@@ -103,7 +103,7 @@ public:
+ 	static MIDIDriver *get_singleton();
+ 
+ 	MIDIDriver();
+-	virtual ~MIDIDriver() = default;
++	virtual ~MIDIDriver();
+ 
+ 	virtual Error open() = 0;
+ 	virtual void close() = 0;
+diff --git a/core/string/translation_server.cpp b/core/string/translation_server.cpp
+index 069e53ff43..775b899518 100644
+--- a/core/string/translation_server.cpp
++++ b/core/string/translation_server.cpp
+@@ -785,3 +785,9 @@ TranslationServer::TranslationServer() {
+ 
+ 	init_locale_info();
+ }
++
++TranslationServer::~TranslationServer() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/core/string/translation_server.h b/core/string/translation_server.h
+index aa64c81bc8..e7f5676df7 100644
+--- a/core/string/translation_server.h
++++ b/core/string/translation_server.h
+@@ -174,4 +174,5 @@ public:
+ #endif // TOOLS_ENABLED
+ 
+ 	TranslationServer();
++	~TranslationServer();
+ };
+diff --git a/drivers/gles3/rasterizer_gles3.cpp b/drivers/gles3/rasterizer_gles3.cpp
+index 7f3650b80b..72ee156c8a 100644
+--- a/drivers/gles3/rasterizer_gles3.cpp
++++ b/drivers/gles3/rasterizer_gles3.cpp
+@@ -393,6 +393,9 @@ RasterizerGLES3::RasterizerGLES3() {
+ }
+ 
+ RasterizerGLES3::~RasterizerGLES3() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void RasterizerGLES3::_blit_render_target_to_screen(DisplayServerEnums::WindowID p_screen, const RenderingServerTypes::BlitToScreen &p_blit, bool p_first) {
+diff --git a/editor/animation/animation_blend_space_1d_editor.cpp b/editor/animation/animation_blend_space_1d_editor.cpp
+index 338d378b41..4232f98156 100644
+--- a/editor/animation/animation_blend_space_1d_editor.cpp
++++ b/editor/animation/animation_blend_space_1d_editor.cpp
+@@ -1175,3 +1175,9 @@ AnimationNodeBlendSpace1DEditor::AnimationNodeBlendSpace1DEditor() {
+ 
+ 	set_custom_minimum_size(Size2(0, 150 * EDSCALE));
+ }
++
++AnimationNodeBlendSpace1DEditor::~AnimationNodeBlendSpace1DEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/animation/animation_blend_space_1d_editor.h b/editor/animation/animation_blend_space_1d_editor.h
+index f25ba0bd17..0ae1b7efaa 100644
+--- a/editor/animation/animation_blend_space_1d_editor.h
++++ b/editor/animation/animation_blend_space_1d_editor.h
+@@ -160,4 +160,5 @@ public:
+ 	virtual bool can_edit(const Ref<AnimationNode> &p_node) override;
+ 	virtual void edit(const Ref<AnimationNode> &p_node) override;
+ 	AnimationNodeBlendSpace1DEditor();
++	~AnimationNodeBlendSpace1DEditor();
+ };
+diff --git a/editor/animation/animation_blend_space_2d_editor.cpp b/editor/animation/animation_blend_space_2d_editor.cpp
+index 5b9dfa9277..d3c17b48ac 100644
+--- a/editor/animation/animation_blend_space_2d_editor.cpp
++++ b/editor/animation/animation_blend_space_2d_editor.cpp
+@@ -1494,3 +1494,9 @@ AnimationNodeBlendSpace2DEditor::AnimationNodeBlendSpace2DEditor() {
+ 	dragging_selected_attempt = false;
+ 	dragging_blend_position = false;
+ }
++
++AnimationNodeBlendSpace2DEditor::~AnimationNodeBlendSpace2DEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/animation/animation_blend_space_2d_editor.h b/editor/animation/animation_blend_space_2d_editor.h
+index d7a4712910..7a440c418a 100644
+--- a/editor/animation/animation_blend_space_2d_editor.h
++++ b/editor/animation/animation_blend_space_2d_editor.h
+@@ -174,4 +174,5 @@ public:
+ 	virtual bool can_edit(const Ref<AnimationNode> &p_node) override;
+ 	virtual void edit(const Ref<AnimationNode> &p_node) override;
+ 	AnimationNodeBlendSpace2DEditor();
++	~AnimationNodeBlendSpace2DEditor();
+ };
+diff --git a/editor/animation/animation_blend_tree_editor_plugin.cpp b/editor/animation/animation_blend_tree_editor_plugin.cpp
+index dc69c0890b..577688e6d2 100644
+--- a/editor/animation/animation_blend_tree_editor_plugin.cpp
++++ b/editor/animation/animation_blend_tree_editor_plugin.cpp
+@@ -1354,6 +1354,12 @@ AnimationNodeBlendTreeEditor::AnimationNodeBlendTreeEditor() {
+ 	EditorInspector::add_inspector_plugin(animation_node_inspector_plugin);
+ }
+ 
++AnimationNodeBlendTreeEditor::~AnimationNodeBlendTreeEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ // EditorPluginAnimationNodeAnimation
+ 
+ void AnimationNodeAnimationEditor::_open_set_custom_timeline_from_marker_dialog() {
+diff --git a/editor/animation/animation_blend_tree_editor_plugin.h b/editor/animation/animation_blend_tree_editor_plugin.h
+index 280e9c73c4..a42b823c2c 100644
+--- a/editor/animation/animation_blend_tree_editor_plugin.h
++++ b/editor/animation/animation_blend_tree_editor_plugin.h
+@@ -171,6 +171,7 @@ public:
+ 
+ 	void pan_to_node(const StringName &p_node_name, int p_input_index = -1);
+ 	AnimationNodeBlendTreeEditor();
++	~AnimationNodeBlendTreeEditor();
+ };
+ 
+ // EditorPluginAnimationNodeAnimation
+diff --git a/editor/animation/animation_player_editor_plugin.cpp b/editor/animation/animation_player_editor_plugin.cpp
+index afdfd13be1..773fc4c6eb 100644
+--- a/editor/animation/animation_player_editor_plugin.cpp
++++ b/editor/animation/animation_player_editor_plugin.cpp
+@@ -2348,6 +2348,9 @@ AnimationPlayerEditor::~AnimationPlayerEditor() {
+ 	RS::get_singleton()->free_rid(onion.capture.canvas);
+ 	RS::get_singleton()->free_rid(onion.capture.canvas_item);
+ 	onion.capture = {};
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void AnimationPlayerEditorPlugin::_notification(int p_what) {
+diff --git a/editor/animation/animation_state_machine_editor.cpp b/editor/animation/animation_state_machine_editor.cpp
+index 0aab60101e..294e3bdab6 100644
+--- a/editor/animation/animation_state_machine_editor.cpp
++++ b/editor/animation/animation_state_machine_editor.cpp
+@@ -2183,6 +2183,12 @@ AnimationNodeStateMachineEditor::AnimationNodeStateMachineEditor() {
+ 	open_file->connect("file_selected", callable_mp(this, &AnimationNodeStateMachineEditor::_file_opened));
+ }
+ 
++AnimationNodeStateMachineEditor::~AnimationNodeStateMachineEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ void EditorAnimationMultiTransitionEdit::add_transition(const StringName &p_from, const StringName &p_to, Ref<AnimationNodeStateMachineTransition> p_transition) {
+ 	Transition tr;
+ 	tr.from = p_from;
+diff --git a/editor/animation/animation_state_machine_editor.h b/editor/animation/animation_state_machine_editor.h
+index 53dd75cde0..a73c6915d8 100644
+--- a/editor/animation/animation_state_machine_editor.h
++++ b/editor/animation/animation_state_machine_editor.h
+@@ -305,6 +305,7 @@ public:
+ 	virtual String get_tooltip(const Point2 &p_pos) const override;
+ 
+ 	AnimationNodeStateMachineEditor();
++	~AnimationNodeStateMachineEditor();
+ };
+ 
+ class EditorAnimationMultiTransitionEdit : public RefCounted {
+diff --git a/editor/animation/animation_tree_editor_plugin.cpp b/editor/animation/animation_tree_editor_plugin.cpp
+index fbf2493fe0..c74e8e3c58 100644
+--- a/editor/animation/animation_tree_editor_plugin.cpp
++++ b/editor/animation/animation_tree_editor_plugin.cpp
+@@ -594,6 +594,12 @@ AnimationTreeEditor::AnimationTreeEditor() {
+ 	error_scroll->hide();
+ }
+ 
++AnimationTreeEditor::~AnimationTreeEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ void AnimationTreeEditorPlugin::edit(Object *p_object) {
+ 	anim_tree_editor->edit(Object::cast_to<AnimationTree>(p_object));
+ }
+diff --git a/editor/animation/animation_tree_editor_plugin.h b/editor/animation/animation_tree_editor_plugin.h
+index b4cc0b0106..e5b393c6ad 100644
+--- a/editor/animation/animation_tree_editor_plugin.h
++++ b/editor/animation/animation_tree_editor_plugin.h
+@@ -105,6 +105,7 @@ public:
+ 	static AnimationTreeEditor *get_singleton() { return singleton; }
+ 	void edit(AnimationTree *p_tree);
+ 	AnimationTreeEditor();
++	~AnimationTreeEditor();
+ };
+ 
+ class AnimationTreeEditorPlugin : public EditorPlugin {
+diff --git a/editor/audio/audio_stream_preview.cpp b/editor/audio/audio_stream_preview.cpp
+index 53b9fcf6ef..0d1252aa7f 100644
+--- a/editor/audio/audio_stream_preview.cpp
++++ b/editor/audio/audio_stream_preview.cpp
+@@ -273,4 +273,7 @@ AudioStreamPreviewGenerator::~AudioStreamPreviewGenerator() {
+ 		}
+ 	}
+ 	previews.clear();
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/debugger/debug_adapter/debug_adapter_protocol.cpp b/editor/debugger/debug_adapter/debug_adapter_protocol.cpp
+index 17f6ffacd1..7e530635ce 100644
+--- a/editor/debugger/debug_adapter/debug_adapter_protocol.cpp
++++ b/editor/debugger/debug_adapter/debug_adapter_protocol.cpp
+@@ -1267,4 +1267,7 @@ DebugAdapterProtocol::DebugAdapterProtocol() {
+ 
+ DebugAdapterProtocol::~DebugAdapterProtocol() {
+ 	memdelete(parser);
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/debugger/editor_debugger_node.cpp b/editor/debugger/editor_debugger_node.cpp
+index 3a45c8f172..cb965fb509 100644
+--- a/editor/debugger/editor_debugger_node.cpp
++++ b/editor/debugger/editor_debugger_node.cpp
+@@ -110,6 +110,12 @@ EditorDebuggerNode::EditorDebuggerNode() {
+ 	EditorRunBar::get_singleton()->get_pause_button()->connect(SceneStringName(pressed), callable_mp(this, &EditorDebuggerNode::_paused));
+ }
+ 
++EditorDebuggerNode::~EditorDebuggerNode() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ ScriptEditorDebugger *EditorDebuggerNode::_add_debugger() {
+ 	ScriptEditorDebugger *node = memnew(ScriptEditorDebugger);
+ 
+diff --git a/editor/debugger/editor_debugger_node.h b/editor/debugger/editor_debugger_node.h
+index 2325476929..1dbc6e32e8 100644
+--- a/editor/debugger/editor_debugger_node.h
++++ b/editor/debugger/editor_debugger_node.h
+@@ -133,6 +133,7 @@ private:
+ 	friend class DebugAdapterParser;
+ 	static EditorDebuggerNode *singleton;
+ 	EditorDebuggerNode();
++	~EditorDebuggerNode();
+ 
+ protected:
+ 	void _debugger_stopped(int p_id);
+diff --git a/editor/docks/editor_dock_manager.cpp b/editor/docks/editor_dock_manager.cpp
+index 4edf6d76a1..44915a41c3 100644
+--- a/editor/docks/editor_dock_manager.cpp
++++ b/editor/docks/editor_dock_manager.cpp
+@@ -883,6 +883,12 @@ EditorDockManager::EditorDockManager() {
+ 	EditorNode::get_singleton()->get_gui_base()->connect(SceneStringName(theme_changed), callable_mp(this, &EditorDockManager::update_docks_menu));
+ }
+ 
++EditorDockManager::~EditorDockManager() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ ////////////////////////////////////////////////
+ ////////////////////////////////////////////////
+ 
+diff --git a/editor/docks/editor_dock_manager.h b/editor/docks/editor_dock_manager.h
+index af9599d357..b6d0cb91ef 100644
+--- a/editor/docks/editor_dock_manager.h
++++ b/editor/docks/editor_dock_manager.h
+@@ -169,6 +169,7 @@ public:
+ 	void remove_dock(EditorDock *p_dock);
+ 
+ 	EditorDockManager();
++	~EditorDockManager();
+ };
+ 
+ class DockSlotGrid : public Control {
+diff --git a/editor/editor_interface.cpp b/editor/editor_interface.cpp
+index 86067e8ff9..a0cc6ac027 100644
+--- a/editor/editor_interface.cpp
++++ b/editor/editor_interface.cpp
+@@ -988,6 +988,7 @@ void EditorInterface::create() {
+ void EditorInterface::free() {
+ 	ERR_FAIL_NULL(singleton);
+ 	memdelete(singleton);
++	singleton = nullptr;
+ }
+ 
+ EditorInterface::EditorInterface() {
+diff --git a/editor/editor_undo_redo_manager.cpp b/editor/editor_undo_redo_manager.cpp
+index 7ef8d6a6af..5b41396c92 100644
+--- a/editor/editor_undo_redo_manager.cpp
++++ b/editor/editor_undo_redo_manager.cpp
+@@ -592,4 +592,7 @@ EditorUndoRedoManager::~EditorUndoRedoManager() {
+ 	for (const KeyValue<int, History> &E : history_map) {
+ 		discard_history(E.key, false);
+ 	}
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/export/editor_export.cpp b/editor/export/editor_export.cpp
+index 02d83601e8..8a4e0ce8a1 100644
+--- a/editor/export/editor_export.cpp
++++ b/editor/export/editor_export.cpp
+@@ -539,3 +539,9 @@ EditorExport::EditorExport() {
+ 	singleton = this;
+ 	set_process(true);
+ }
++
++EditorExport::~EditorExport() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/export/editor_export.h b/editor/export/editor_export.h
+index e20baf4d05..ab89b147ae 100644
+--- a/editor/export/editor_export.h
++++ b/editor/export/editor_export.h
+@@ -99,4 +99,5 @@ public:
+ 	void connect_presets_runnable_updated(const Callable &p_target);
+ 
+ 	EditorExport();
++	~EditorExport();
+ };
+diff --git a/editor/file_system/editor_file_system.cpp b/editor/file_system/editor_file_system.cpp
+index c9996e8e79..3d6bca3e04 100644
+--- a/editor/file_system/editor_file_system.cpp
++++ b/editor/file_system/editor_file_system.cpp
+@@ -3812,4 +3812,7 @@ EditorFileSystem::~EditorFileSystem() {
+ 	memdelete(filesystem);
+ 	filesystem = nullptr;
+ 	ResourceSaver::set_get_resource_id_for_path(nullptr);
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/gui/progress_dialog.cpp b/editor/gui/progress_dialog.cpp
+index fa271b71da..a1128eaa5c 100644
+--- a/editor/gui/progress_dialog.cpp
++++ b/editor/gui/progress_dialog.cpp
+@@ -327,5 +327,7 @@ ProgressDialog::ProgressDialog() {
+ }
+ 
+ ProgressDialog::~ProgressDialog() {
+-	singleton = nullptr;
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/import/3d/scene_import_settings.cpp b/editor/import/3d/scene_import_settings.cpp
+index 3bad35d4cc..27edcb0150 100644
+--- a/editor/import/3d/scene_import_settings.cpp
++++ b/editor/import/3d/scene_import_settings.cpp
+@@ -2002,4 +2002,7 @@ SceneImportSettingsDialog::SceneImportSettingsDialog() {
+ 
+ SceneImportSettingsDialog::~SceneImportSettingsDialog() {
+ 	memdelete(scene_import_settings_data);
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/import/audio_stream_import_settings.cpp b/editor/import/audio_stream_import_settings.cpp
+index 8a5d754997..0db4e76668 100644
+--- a/editor/import/audio_stream_import_settings.cpp
++++ b/editor/import/audio_stream_import_settings.cpp
+@@ -706,3 +706,9 @@ AudioStreamImportSettingsDialog::AudioStreamImportSettingsDialog() {
+ 
+ 	singleton = this;
+ }
++
++AudioStreamImportSettingsDialog::~AudioStreamImportSettingsDialog() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/import/audio_stream_import_settings.h b/editor/import/audio_stream_import_settings.h
+index a345f717f0..412231911d 100644
+--- a/editor/import/audio_stream_import_settings.h
++++ b/editor/import/audio_stream_import_settings.h
+@@ -119,4 +119,5 @@ public:
+ 	static AudioStreamImportSettingsDialog *get_singleton() { return singleton; }
+ 
+ 	AudioStreamImportSettingsDialog();
++	~AudioStreamImportSettingsDialog();
+ };
+diff --git a/editor/import/dynamic_font_import_settings.cpp b/editor/import/dynamic_font_import_settings.cpp
+index daea3f004b..4f15663a87 100644
+--- a/editor/import/dynamic_font_import_settings.cpp
++++ b/editor/import/dynamic_font_import_settings.cpp
+@@ -1320,3 +1320,9 @@ DynamicFontImportSettingsDialog::DynamicFontImportSettingsDialog() {
+ 	set_ok_button_text(TTR("Reimport"));
+ 	set_cancel_button_text(TTR("Close"));
+ }
++
++DynamicFontImportSettingsDialog::~DynamicFontImportSettingsDialog() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/import/dynamic_font_import_settings.h b/editor/import/dynamic_font_import_settings.h
+index 9c36a8244f..f8a002ecd9 100644
+--- a/editor/import/dynamic_font_import_settings.h
++++ b/editor/import/dynamic_font_import_settings.h
+@@ -169,4 +169,5 @@ public:
+ 	static DynamicFontImportSettingsDialog *get_singleton();
+ 
+ 	DynamicFontImportSettingsDialog();
++	~DynamicFontImportSettingsDialog();
+ };
+diff --git a/editor/import/fbx_importer_manager.cpp b/editor/import/fbx_importer_manager.cpp
+index dcfed306f5..001c4fe8d8 100644
+--- a/editor/import/fbx_importer_manager.cpp
++++ b/editor/import/fbx_importer_manager.cpp
+@@ -185,3 +185,9 @@ FBXImporterManager::FBXImporterManager() {
+ 
+ 	add_child(browse_dialog);
+ }
++
++FBXImporterManager::~FBXImporterManager() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/import/fbx_importer_manager.h b/editor/import/fbx_importer_manager.h
+index 667e519adb..1bee199ebc 100644
+--- a/editor/import/fbx_importer_manager.h
++++ b/editor/import/fbx_importer_manager.h
+@@ -62,4 +62,5 @@ public:
+ 	void show_dialog(bool p_exclusive = false);
+ 
+ 	FBXImporterManager();
++	~FBXImporterManager();
+ };
+diff --git a/editor/inspector/editor_resource_preview.cpp b/editor/inspector/editor_resource_preview.cpp
+index c433be6368..7b1a3c2d0c 100644
+--- a/editor/inspector/editor_resource_preview.cpp
++++ b/editor/inspector/editor_resource_preview.cpp
+@@ -636,4 +636,7 @@ EditorResourcePreview::EditorResourcePreview() {
+ 
+ EditorResourcePreview::~EditorResourcePreview() {
+ 	stop();
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/editor/run/editor_run_bar.cpp b/editor/run/editor_run_bar.cpp
+index 7f8a4c04a3..4e8bf471f0 100644
+--- a/editor/run/editor_run_bar.cpp
++++ b/editor/run/editor_run_bar.cpp
+@@ -733,3 +733,9 @@ EditorRunBar::EditorRunBar() {
+ 	write_movie_button->set_accessibility_name(TTRC("Enable Movie Maker Mode"));
+ 	write_movie_button->set_flat(false);
+ }
++
++EditorRunBar::~EditorRunBar() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/run/editor_run_bar.h b/editor/run/editor_run_bar.h
+index 2b858f0ed6..068175342c 100644
+--- a/editor/run/editor_run_bar.h
++++ b/editor/run/editor_run_bar.h
+@@ -146,4 +146,5 @@ public:
+ 	HBoxContainer *get_buttons_container();
+ 
+ 	EditorRunBar();
++	~EditorRunBar();
+ };
+diff --git a/editor/run/run_instances_dialog.cpp b/editor/run/run_instances_dialog.cpp
+index cfd5b3e07a..d13babc18b 100644
+--- a/editor/run/run_instances_dialog.cpp
++++ b/editor/run/run_instances_dialog.cpp
+@@ -415,6 +415,12 @@ RunInstancesDialog::RunInstancesDialog() {
+ 	instance_tree->connect("item_edited", callable_mp(this, &RunInstancesDialog::_start_instance_timer));
+ }
+ 
++RunInstancesDialog::~RunInstancesDialog() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ bool RunInstancesDialog::InstanceData::overrides_run_args() const {
+ 	return item->is_checked(COLUMN_OVERRIDE_ARGS);
+ }
+diff --git a/editor/run/run_instances_dialog.h b/editor/run/run_instances_dialog.h
+index ad2d9da709..a33f7967f2 100644
+--- a/editor/run/run_instances_dialog.h
++++ b/editor/run/run_instances_dialog.h
+@@ -102,4 +102,5 @@ public:
+ 
+ 	static RunInstancesDialog *get_singleton() { return singleton; }
+ 	RunInstancesDialog();
++	~RunInstancesDialog();
+ };
+diff --git a/editor/scene/3d/path_3d_editor_plugin.cpp b/editor/scene/3d/path_3d_editor_plugin.cpp
+index 442fbe9c2b..7e3ea595a1 100644
+--- a/editor/scene/3d/path_3d_editor_plugin.cpp
++++ b/editor/scene/3d/path_3d_editor_plugin.cpp
+@@ -1126,6 +1126,12 @@ Path3DEditorPlugin::Path3DEditorPlugin() {
+ 	Node3DEditor::get_singleton()->add_control_to_menu_panel(topmenu_bar);
+ }
+ 
++Path3DEditorPlugin::~Path3DEditorPlugin() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ Ref<EditorNode3DGizmo> Path3DGizmoPlugin::create_gizmo(Node3D *p_spatial) {
+ 	Ref<Path3DGizmo> ref;
+ 
+diff --git a/editor/scene/3d/path_3d_editor_plugin.h b/editor/scene/3d/path_3d_editor_plugin.h
+index b93573576b..7d1f0d0cd4 100644
+--- a/editor/scene/3d/path_3d_editor_plugin.h
++++ b/editor/scene/3d/path_3d_editor_plugin.h
+@@ -185,6 +185,7 @@ public:
+ 	void set_handle_clicked(bool clicked) { handle_clicked = clicked; }
+ 
+ 	Path3DEditorPlugin();
++	~Path3DEditorPlugin();
+ 
+ private:
+ 	struct EditData {
+diff --git a/editor/scene/canvas_item_editor_plugin.cpp b/editor/scene/canvas_item_editor_plugin.cpp
+index 90eab36cac..865b5dc2a3 100644
+--- a/editor/scene/canvas_item_editor_plugin.cpp
++++ b/editor/scene/canvas_item_editor_plugin.cpp
+@@ -4513,6 +4513,12 @@ CanvasItemEditor::CanvasItemEditor() {
+ 	callable_mp(this, &CanvasItemEditor::set_state).call_deferred(get_state());
+ }
+ 
++CanvasItemEditor::~CanvasItemEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ CanvasItemEditor *CanvasItemEditor::singleton = nullptr;
+ 
+ void CanvasItemEditorPlugin::edit(Object *p_object) {
+diff --git a/editor/scene/canvas_item_editor_plugin.h b/editor/scene/canvas_item_editor_plugin.h
+index 394afdc04d..7ff737891e 100644
+--- a/editor/scene/canvas_item_editor_plugin.h
++++ b/editor/scene/canvas_item_editor_plugin.h
+@@ -506,6 +506,7 @@ public:
+ 	EditorSelection *editor_selection = nullptr;
+ 
+ 	CanvasItemEditor();
++	~CanvasItemEditor();
+ };
+ 
+ class CanvasItemEditorPlugin : public EditorPlugin {
+diff --git a/editor/scene/editor_scene_tabs.cpp b/editor/scene/editor_scene_tabs.cpp
+index 556069d53b..c883af4330 100644
+--- a/editor/scene/editor_scene_tabs.cpp
++++ b/editor/scene/editor_scene_tabs.cpp
+@@ -552,3 +552,9 @@ EditorSceneTabs::EditorSceneTabs() {
+ 
+ 	ProjectSettings::get_singleton()->connect("settings_changed", callable_mp(this, &EditorSceneTabs::_project_settings_changed));
+ }
++
++EditorSceneTabs::~EditorSceneTabs() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/scene/editor_scene_tabs.h b/editor/scene/editor_scene_tabs.h
+index b454fb7022..e9387071fa 100644
+--- a/editor/scene/editor_scene_tabs.h
++++ b/editor/scene/editor_scene_tabs.h
+@@ -114,4 +114,5 @@ public:
+ 	void update_scene_tabs();
+ 
+ 	EditorSceneTabs();
++	~EditorSceneTabs();
+ };
+diff --git a/editor/scene/gui/control_editor_plugin.cpp b/editor/scene/gui/control_editor_plugin.cpp
+index f16e09845e..7c1bcd4526 100644
+--- a/editor/scene/gui/control_editor_plugin.cpp
++++ b/editor/scene/gui/control_editor_plugin.cpp
+@@ -1369,6 +1369,12 @@ ControlEditorToolbar::ControlEditorToolbar() {
+ 	singleton = this;
+ }
+ 
++ControlEditorToolbar::~ControlEditorToolbar() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ ControlEditorToolbar *ControlEditorToolbar::singleton = nullptr;
+ 
+ // Editor plugin.
+diff --git a/editor/scene/gui/control_editor_plugin.h b/editor/scene/gui/control_editor_plugin.h
+index a52b597e47..a06cff5500 100644
+--- a/editor/scene/gui/control_editor_plugin.h
++++ b/editor/scene/gui/control_editor_plugin.h
+@@ -257,6 +257,7 @@ public:
+ 	static ControlEditorToolbar *get_singleton() { return singleton; }
+ 
+ 	ControlEditorToolbar();
++	~ControlEditorToolbar();
+ };
+ 
+ class ControlOffsetTransformPreview : public Control {
+diff --git a/editor/settings/editor_build_profile.cpp b/editor/settings/editor_build_profile.cpp
+index 49e542cb1e..aa7dcba525 100644
+--- a/editor/settings/editor_build_profile.cpp
++++ b/editor/settings/editor_build_profile.cpp
+@@ -1497,3 +1497,9 @@ EditorBuildProfileManager::EditorBuildProfileManager() {
+ 
+ 	singleton = this;
+ }
++
++EditorBuildProfileManager::~EditorBuildProfileManager() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/settings/editor_build_profile.h b/editor/settings/editor_build_profile.h
+index 9c53f25b11..dde0c20e36 100644
+--- a/editor/settings/editor_build_profile.h
++++ b/editor/settings/editor_build_profile.h
+@@ -220,4 +220,5 @@ public:
+ 
+ 	static EditorBuildProfileManager *get_singleton() { return singleton; }
+ 	EditorBuildProfileManager();
++	~EditorBuildProfileManager();
+ };
+diff --git a/editor/settings/editor_feature_profile.cpp b/editor/settings/editor_feature_profile.cpp
+index fc0548e1b5..8bd46a2615 100644
+--- a/editor/settings/editor_feature_profile.cpp
++++ b/editor/settings/editor_feature_profile.cpp
+@@ -1102,3 +1102,9 @@ EditorFeatureProfileManager::EditorFeatureProfileManager() {
+ 
+ 	singleton = this;
+ }
++
++EditorFeatureProfileManager::~EditorFeatureProfileManager() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/settings/editor_feature_profile.h b/editor/settings/editor_feature_profile.h
+index cbbe815ac7..d3d63b8591 100644
+--- a/editor/settings/editor_feature_profile.h
++++ b/editor/settings/editor_feature_profile.h
+@@ -187,4 +187,5 @@ public:
+ 
+ 	static EditorFeatureProfileManager *get_singleton() { return singleton; }
+ 	EditorFeatureProfileManager();
++	~EditorFeatureProfileManager();
+ };
+diff --git a/editor/settings/project_settings_editor.cpp b/editor/settings/project_settings_editor.cpp
+index 44f055866f..d11b55e0d5 100644
+--- a/editor/settings/project_settings_editor.cpp
++++ b/editor/settings/project_settings_editor.cpp
+@@ -892,3 +892,9 @@ ProjectSettingsEditor::ProjectSettingsEditor(EditorData *p_data) {
+ 
+ 	MovieWriter::set_extensions_hint(); // ensure extensions are properly displayed.
+ }
++
++ProjectSettingsEditor::~ProjectSettingsEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/editor/settings/project_settings_editor.h b/editor/settings/project_settings_editor.h
+index eb219ffda9..693d972b49 100644
+--- a/editor/settings/project_settings_editor.h
++++ b/editor/settings/project_settings_editor.h
+@@ -158,4 +158,5 @@ public:
+ 	void connect_filesystem_dock_signals(FileSystemDock *p_fs_dock);
+ 
+ 	ProjectSettingsEditor(EditorData *p_data);
++	~ProjectSettingsEditor();
+ };
+diff --git a/editor/shader/shader_file_editor_plugin.cpp b/editor/shader/shader_file_editor_plugin.cpp
+index c73a5e4e49..1dfcd0ae48 100644
+--- a/editor/shader/shader_file_editor_plugin.cpp
++++ b/editor/shader/shader_file_editor_plugin.cpp
+@@ -304,6 +304,12 @@ ShaderFileEditor::ShaderFileEditor() {
+ 	main_vb->add_child(error_text);
+ }
+ 
++ShaderFileEditor::~ShaderFileEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ void ShaderFileEditorPlugin::edit(Object *p_object) {
+ 	RDShaderFile *s = Object::cast_to<RDShaderFile>(p_object);
+ 	shader_editor->edit(s);
+diff --git a/editor/shader/shader_file_editor_plugin.h b/editor/shader/shader_file_editor_plugin.h
+index 515393da5f..81411690da 100644
+--- a/editor/shader/shader_file_editor_plugin.h
++++ b/editor/shader/shader_file_editor_plugin.h
+@@ -64,6 +64,7 @@ public:
+ 	void edit(const Ref<RDShaderFile> &p_shader);
+ 
+ 	ShaderFileEditor();
++	~ShaderFileEditor();
+ };
+ 
+ class ShaderFileEditorPlugin : public EditorPlugin {
+diff --git a/editor/version_control/version_control_editor_plugin.cpp b/editor/version_control/version_control_editor_plugin.cpp
+index 104aa146ef..ea4883e90b 100644
+--- a/editor/version_control/version_control_editor_plugin.cpp
++++ b/editor/version_control/version_control_editor_plugin.cpp
+@@ -1597,4 +1597,7 @@ VersionControlEditorPlugin::~VersionControlEditorPlugin() {
+ 	memdelete(version_commit_dock);
+ 	memdelete(version_control_dock);
+ 	memdelete(version_control_actions);
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/main/performance.cpp b/main/performance.cpp
+index e040ceca42..129f8b69a1 100644
+--- a/main/performance.cpp
++++ b/main/performance.cpp
+@@ -630,6 +630,12 @@ Performance::Performance() {
+ 	singleton = this;
+ }
+ 
++Performance::~Performance() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ Performance::MonitorCall::MonitorCall(Performance::MonitorType p_type, const Callable &p_callable, const Vector<Variant> &p_arguments) {
+ 	_type = p_type;
+ 	_callable = p_callable;
+diff --git a/main/performance.h b/main/performance.h
+index b7090da5d2..fe35ba0655 100644
+--- a/main/performance.h
++++ b/main/performance.h
+@@ -158,6 +158,7 @@ public:
+ 	static Performance *get_singleton() { return singleton; }
+ 
+ 	Performance();
++	~Performance();
+ 
+ private:
+ 	class MonitorCall {
+diff --git a/modules/gdscript/language_server/gdscript_language_protocol.cpp b/modules/gdscript/language_server/gdscript_language_protocol.cpp
+index 4d906bd0e9..dc55e193b7 100644
+--- a/modules/gdscript/language_server/gdscript_language_protocol.cpp
++++ b/modules/gdscript/language_server/gdscript_language_protocol.cpp
+@@ -685,6 +685,13 @@ GDScriptLanguageProtocol::GDScriptLanguageProtocol() {
+ 	set_method("initialized", callable_mp(this, &GDScriptLanguageProtocol::initialized));
+ }
+ 
++GDScriptLanguageProtocol::~GDScriptLanguageProtocol() {
++	clients.clear();
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ #undef SET_DOCUMENT_METHOD
+ #undef SET_COMPLETION_METHOD
+ #undef SET_WORKSPACE_METHOD
+diff --git a/modules/gdscript/language_server/gdscript_language_protocol.h b/modules/gdscript/language_server/gdscript_language_protocol.h
+index 098f126a79..bc73dfbb97 100644
+--- a/modules/gdscript/language_server/gdscript_language_protocol.h
++++ b/modules/gdscript/language_server/gdscript_language_protocol.h
+@@ -178,7 +178,5 @@ public:
+ 	const HashSet<String> &get_client_markdown_allowed_html_tags() const;
+ 
+ 	GDScriptLanguageProtocol();
+-	~GDScriptLanguageProtocol() {
+-		clients.clear();
+-	}
++	~GDScriptLanguageProtocol();
+ };
+diff --git a/modules/gltf/editor/editor_import_blend_runner.cpp b/modules/gltf/editor/editor_import_blend_runner.cpp
+index b1bdedcbe2..8865837375 100644
+--- a/modules/gltf/editor/editor_import_blend_runner.cpp
++++ b/modules/gltf/editor/editor_import_blend_runner.cpp
+@@ -397,3 +397,9 @@ EditorImportBlendRunner::EditorImportBlendRunner() {
+ 
+ 	EditorFileSystem::get_singleton()->connect("resources_reimported", callable_mp(this, &EditorImportBlendRunner::_resources_reimported));
+ }
++
++EditorImportBlendRunner::~EditorImportBlendRunner() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/modules/gltf/editor/editor_import_blend_runner.h b/modules/gltf/editor/editor_import_blend_runner.h
+index afc2e68601..f4818891ab 100644
+--- a/modules/gltf/editor/editor_import_blend_runner.h
++++ b/modules/gltf/editor/editor_import_blend_runner.h
+@@ -62,4 +62,5 @@ public:
+ 	HTTPClient::Status connect_blender_rpc(const Ref<HTTPClient> &p_client, int p_timeout_usecs);
+ 
+ 	EditorImportBlendRunner();
++	~EditorImportBlendRunner();
+ };
+diff --git a/modules/godot_physics_2d/godot_physics_server_2d.cpp b/modules/godot_physics_2d/godot_physics_server_2d.cpp
+index 9054f4746d..48ccd88681 100644
+--- a/modules/godot_physics_2d/godot_physics_server_2d.cpp
++++ b/modules/godot_physics_2d/godot_physics_server_2d.cpp
+@@ -1396,3 +1396,9 @@ GodotPhysicsServer2D::GodotPhysicsServer2D(bool p_using_threads) {
+ 
+ 	using_threads = p_using_threads;
+ }
++
++GodotPhysicsServer2D::~GodotPhysicsServer2D() {
++	if (godot_singleton == this) {
++		godot_singleton = nullptr;
++	}
++}
+diff --git a/modules/godot_physics_2d/godot_physics_server_2d.h b/modules/godot_physics_2d/godot_physics_server_2d.h
+index 0e9b7979a1..46d0483f33 100644
+--- a/modules/godot_physics_2d/godot_physics_server_2d.h
++++ b/modules/godot_physics_2d/godot_physics_server_2d.h
+@@ -300,5 +300,5 @@ public:
+ 	int get_process_info(PS2DE::ProcessInfo p_info) override;
+ 
+ 	GodotPhysicsServer2D(bool p_using_threads = false);
+-	~GodotPhysicsServer2D() {}
++	~GodotPhysicsServer2D();
+ };
+diff --git a/modules/godot_physics_3d/godot_physics_server_3d.cpp b/modules/godot_physics_3d/godot_physics_server_3d.cpp
+index a8d925f744..d150714532 100644
+--- a/modules/godot_physics_3d/godot_physics_server_3d.cpp
++++ b/modules/godot_physics_3d/godot_physics_server_3d.cpp
+@@ -1833,3 +1833,9 @@ GodotPhysicsServer3D::GodotPhysicsServer3D(bool p_using_threads) {
+ 
+ 	using_threads = p_using_threads;
+ }
++
++GodotPhysicsServer3D::~GodotPhysicsServer3D() {
++	if (godot_singleton == this) {
++		godot_singleton = nullptr;
++	}
++}
+diff --git a/modules/godot_physics_3d/godot_physics_server_3d.h b/modules/godot_physics_3d/godot_physics_server_3d.h
+index ff0bdaf752..e62a1de598 100644
+--- a/modules/godot_physics_3d/godot_physics_server_3d.h
++++ b/modules/godot_physics_3d/godot_physics_server_3d.h
+@@ -389,5 +389,5 @@ public:
+ 	int get_process_info(PS3DE::ProcessInfo p_info) override;
+ 
+ 	GodotPhysicsServer3D(bool p_using_threads = false);
+-	~GodotPhysicsServer3D() {}
++	~GodotPhysicsServer3D();
+ };
+diff --git a/modules/navigation_2d/2d/nav_mesh_generator_2d.cpp b/modules/navigation_2d/2d/nav_mesh_generator_2d.cpp
+index 8f1aebf0f8..f2a4919444 100644
+--- a/modules/navigation_2d/2d/nav_mesh_generator_2d.cpp
++++ b/modules/navigation_2d/2d/nav_mesh_generator_2d.cpp
+@@ -71,6 +71,9 @@ NavMeshGenerator2D::NavMeshGenerator2D() {
+ 
+ NavMeshGenerator2D::~NavMeshGenerator2D() {
+ 	cleanup();
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void NavMeshGenerator2D::sync() {
+diff --git a/modules/navigation_3d/3d/nav_mesh_generator_3d.cpp b/modules/navigation_3d/3d/nav_mesh_generator_3d.cpp
+index 200794df16..4366ab0625 100644
+--- a/modules/navigation_3d/3d/nav_mesh_generator_3d.cpp
++++ b/modules/navigation_3d/3d/nav_mesh_generator_3d.cpp
+@@ -84,6 +84,9 @@ NavMeshGenerator3D::NavMeshGenerator3D() {
+ 
+ NavMeshGenerator3D::~NavMeshGenerator3D() {
+ 	cleanup();
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void NavMeshGenerator3D::sync() {
+diff --git a/modules/navigation_3d/3d/navigation_mesh_generator.cpp b/modules/navigation_3d/3d/navigation_mesh_generator.cpp
+index 21024f4116..c630df07c7 100644
+--- a/modules/navigation_3d/3d/navigation_mesh_generator.cpp
++++ b/modules/navigation_3d/3d/navigation_mesh_generator.cpp
+@@ -46,6 +46,9 @@ NavigationMeshGenerator::NavigationMeshGenerator() {
+ }
+ 
+ NavigationMeshGenerator::~NavigationMeshGenerator() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void NavigationMeshGenerator::bake(const Ref<NavigationMesh> &p_navigation_mesh, Node *p_root_node) {
+diff --git a/modules/navigation_3d/editor/navigation_obstacle_3d_editor_plugin.cpp b/modules/navigation_3d/editor/navigation_obstacle_3d_editor_plugin.cpp
+index 0131f5c625..392579dbf0 100644
+--- a/modules/navigation_3d/editor/navigation_obstacle_3d_editor_plugin.cpp
++++ b/modules/navigation_3d/editor/navigation_obstacle_3d_editor_plugin.cpp
+@@ -903,4 +903,7 @@ NavigationObstacle3DEditorPlugin::~NavigationObstacle3DEditorPlugin() {
+ 		rs->free_rid(point_handle_mesh_rid);
+ 		point_handle_mesh_rid = RID();
+ 	}
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/modules/openxr/extensions/openxr_fb_display_refresh_rate_extension.cpp b/modules/openxr/extensions/openxr_fb_display_refresh_rate_extension.cpp
+index d1d8aa049d..a31f91af90 100644
+--- a/modules/openxr/extensions/openxr_fb_display_refresh_rate_extension.cpp
++++ b/modules/openxr/extensions/openxr_fb_display_refresh_rate_extension.cpp
+@@ -44,6 +44,9 @@ OpenXRDisplayRefreshRateExtension::OpenXRDisplayRefreshRateExtension() {
+ 
+ OpenXRDisplayRefreshRateExtension::~OpenXRDisplayRefreshRateExtension() {
+ 	display_refresh_rate_ext = false;
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ HashMap<String, bool *> OpenXRDisplayRefreshRateExtension::get_requested_extensions(XrVersion p_version) {
+diff --git a/modules/tilemap/editor/tile_set_editor.cpp b/modules/tilemap/editor/tile_set_editor.cpp
+index 0e9516e438..7ca8569b63 100644
+--- a/modules/tilemap/editor/tile_set_editor.cpp
++++ b/modules/tilemap/editor/tile_set_editor.cpp
+@@ -1020,6 +1020,12 @@ TileSetEditor::TileSetEditor() {
+ 	EditorNode::get_editor_data().add_undo_redo_inspector_hook_callback(callable_mp(this, &TileSetEditor::_undo_redo_inspector_callback));
+ }
+ 
++TileSetEditor::~TileSetEditor() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ void TileSourceInspectorPlugin::_show_id_edit_dialog(Object *p_for_source) {
+ 	if (!id_edit_dialog) {
+ 		id_edit_dialog = memnew(ConfirmationDialog);
+diff --git a/modules/tilemap/editor/tile_set_editor.h b/modules/tilemap/editor/tile_set_editor.h
+index 53da389c5f..4e346beb04 100644
+--- a/modules/tilemap/editor/tile_set_editor.h
++++ b/modules/tilemap/editor/tile_set_editor.h
+@@ -128,6 +128,7 @@ public:
+ 	void register_split(SplitContainer *p_split);
+ 
+ 	TileSetEditor();
++	~TileSetEditor();
+ };
+ 
+ class TileSourceInspectorPlugin : public EditorInspectorPlugin {
+diff --git a/platform/android/api/api.cpp b/platform/android/api/api.cpp
+index 61eb01de8e..d2ed2c65e5 100644
+--- a/platform/android/api/api.cpp
++++ b/platform/android/api/api.cpp
+@@ -56,6 +56,7 @@ void register_android_api() {
+ void unregister_android_api() {
+ #if !defined(ANDROID_ENABLED)
+ 	memdelete(java_class_wrapper);
++	java_class_wrapper = nullptr;
+ #endif
+ }
+ 
+@@ -151,4 +152,10 @@ JavaClassWrapper::JavaClassWrapper() {
+ 	singleton = this;
+ }
+ 
++JavaClassWrapper::~JavaClassWrapper() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
++
+ #endif
+diff --git a/platform/android/api/java_class_wrapper.h b/platform/android/api/java_class_wrapper.h
+index 9b5e6ff015..fd03fe717e 100644
+--- a/platform/android/api/java_class_wrapper.h
++++ b/platform/android/api/java_class_wrapper.h
+@@ -333,4 +333,5 @@ public:
+ 	Ref<JavaClass> wrap_jclass(jclass p_class, bool p_allow_non_public_methods_access = false);
+ #endif
+ 	JavaClassWrapper();
++	~JavaClassWrapper();
+ };
+diff --git a/platform/android/java_class_wrapper.cpp b/platform/android/java_class_wrapper.cpp
+index 5b86eaa3cb..cc6aac3b8d 100644
+--- a/platform/android/java_class_wrapper.cpp
++++ b/platform/android/java_class_wrapper.cpp
+@@ -2169,3 +2169,9 @@ JavaClassWrapper::JavaClassWrapper() {
+ 	Double_doubleValue = env->GetMethodID(bclass, "doubleValue", "()D");
+ 	env->DeleteLocalRef(bclass);
+ }
++
++JavaClassWrapper::~JavaClassWrapper() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/platform/web/api/api.cpp b/platform/web/api/api.cpp
+index deb7847183..7ddb2f0f92 100644
+--- a/platform/web/api/api.cpp
++++ b/platform/web/api/api.cpp
+@@ -46,6 +46,7 @@ void register_web_api() {
+ 
+ void unregister_web_api() {
+ 	memdelete(javascript_bridge_singleton);
++	javascript_bridge_singleton = nullptr;
+ }
+ 
+ JavaScriptBridge *JavaScriptBridge::singleton = nullptr;
+@@ -59,7 +60,11 @@ JavaScriptBridge::JavaScriptBridge() {
+ 	singleton = this;
+ }
+ 
+-JavaScriptBridge::~JavaScriptBridge() {}
++JavaScriptBridge::~JavaScriptBridge() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+ 
+ void JavaScriptBridge::_bind_methods() {
+ 	ClassDB::bind_method(D_METHOD("eval", "code", "use_global_execution_context"), &JavaScriptBridge::eval, DEFVAL(false));
+diff --git a/platform/web/audio_driver_web.h b/platform/web/audio_driver_web.h
+index 44eda42f17..8ab92de8d7 100644
+--- a/platform/web/audio_driver_web.h
++++ b/platform/web/audio_driver_web.h
+@@ -165,6 +165,11 @@ public:
+ 	static AudioDriverWorklet *get_singleton() { return singleton; }
+ 
+ 	AudioDriverWorklet() { singleton = this; }
++	~AudioDriverWorklet() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+ 
+ #endif // THREADS_ENABLED
+@@ -188,4 +193,9 @@ public:
+ 	static AudioDriverScriptProcessor *get_singleton() { return singleton; }
+ 
+ 	AudioDriverScriptProcessor() { singleton = this; }
++	~AudioDriverScriptProcessor() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
+ };
+diff --git a/scene/debugger/runtime_node_select.cpp b/scene/debugger/runtime_node_select.cpp
+index bb168686eb..a1baa4a4b8 100644
+--- a/scene/debugger/runtime_node_select.cpp
++++ b/scene/debugger/runtime_node_select.cpp
+@@ -84,6 +84,10 @@ RuntimeNodeSelect::~RuntimeNodeSelect() {
+ 		RS::get_singleton()->free_rid(srect_ci);
+ 		RS::get_singleton()->free_rid(draw_canvas);
+ 	}
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void RuntimeNodeSelect::_setup(const Dictionary &p_settings) {
+diff --git a/scene/debugger/scene_debugger.h b/scene/debugger/scene_debugger.h
+index 29d6a7af18..8448954064 100644
+--- a/scene/debugger/scene_debugger.h
++++ b/scene/debugger/scene_debugger.h
+@@ -179,6 +179,12 @@ private:
+ 	inline static LiveEditor *singleton = nullptr;
+ 
+ public:
++	~LiveEditor() {
++		if (singleton == this) {
++			singleton = nullptr;
++		}
++	}
++
+ 	static LiveEditor *get_singleton();
+ };
+ #endif // DEBUG_ENABLED
+diff --git a/scene/resources/resource_format_text.cpp b/scene/resources/resource_format_text.cpp
+index 6c1b93045b..7383c55752 100644
+--- a/scene/resources/resource_format_text.cpp
++++ b/scene/resources/resource_format_text.cpp
+@@ -2190,3 +2190,9 @@ ResourceFormatSaverText *ResourceFormatSaverText::singleton = nullptr;
+ ResourceFormatSaverText::ResourceFormatSaverText() {
+ 	singleton = this;
+ }
++
++ResourceFormatSaverText::~ResourceFormatSaverText() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/scene/resources/resource_format_text.h b/scene/resources/resource_format_text.h
+index 72861a9a71..37958402de 100644
+--- a/scene/resources/resource_format_text.h
++++ b/scene/resources/resource_format_text.h
+@@ -218,4 +218,5 @@ public:
+ 	virtual void get_recognized_extensions(const Ref<Resource> &p_resource, List<String> *p_extensions) const override;
+ 
+ 	ResourceFormatSaverText();
++	~ResourceFormatSaverText();
+ };
+diff --git a/servers/audio/audio_driver_dummy.cpp b/servers/audio/audio_driver_dummy.cpp
+index 3d1070a6cb..98d77c3477 100644
+--- a/servers/audio/audio_driver_dummy.cpp
++++ b/servers/audio/audio_driver_dummy.cpp
+@@ -148,3 +148,9 @@ void AudioDriverDummy::finish() {
+ AudioDriverDummy::AudioDriverDummy() {
+ 	singleton = this;
+ }
++
++AudioDriverDummy::~AudioDriverDummy() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/servers/audio/audio_driver_dummy.h b/servers/audio/audio_driver_dummy.h
+index 48c0896e82..f28039636c 100644
+--- a/servers/audio/audio_driver_dummy.h
++++ b/servers/audio/audio_driver_dummy.h
+@@ -81,5 +81,5 @@ public:
+ 	static AudioDriverDummy *get_dummy_singleton() { return singleton; }
+ 
+ 	AudioDriverDummy();
+-	~AudioDriverDummy() {}
++	~AudioDriverDummy();
+ };
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index 028f18de6b..77a0367169 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -5460,4 +5460,8 @@ RenderForwardClustered::~RenderForwardClustered() {
+ 		RD::get_singleton()->free_rid(sdfgi_framebuffer_size_cache.begin()->value);
+ 		sdfgi_framebuffer_size_cache.remove(sdfgi_framebuffer_size_cache.begin());
+ 	}
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+index ab3a4a9f4b..64c4ad82d5 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/scene_shader_forward_clustered.cpp
+@@ -635,6 +635,10 @@ SceneShaderForwardClustered::~SceneShaderForwardClustered() {
+ 	material_storage->material_free(overdraw_material);
+ 	material_storage->material_free(default_material);
+ 	material_storage->material_free(debug_shadow_splits_material);
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+ 
+ void SceneShaderForwardClustered::init(const String p_defines) {
+diff --git a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
+index 870bdbd5d2..b1c8eeeae9 100644
+--- a/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
++++ b/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp
+@@ -3699,4 +3699,8 @@ RenderForwardMobile::~RenderForwardMobile() {
+ 		RD::get_singleton()->free_rid(scene_state.lightmap_capture_buffer);
+ 		memdelete_arr(scene_state.lightmap_captures);
+ 	}
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
+index ff40bb5eab..6112cfcb20 100644
+--- a/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
++++ b/servers/rendering/renderer_rd/forward_mobile/scene_shader_forward_mobile.cpp
+@@ -1033,4 +1033,8 @@ SceneShaderForwardMobile::~SceneShaderForwardMobile() {
+ 	material_storage->material_free(overdraw_material);
+ 	material_storage->material_free(default_material);
+ 	material_storage->material_free(debug_shadow_splits_material);
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/renderer_rd/framebuffer_cache_rd.cpp b/servers/rendering/renderer_rd/framebuffer_cache_rd.cpp
+index 4e45779a9f..fdb3438a64 100644
+--- a/servers/rendering/renderer_rd/framebuffer_cache_rd.cpp
++++ b/servers/rendering/renderer_rd/framebuffer_cache_rd.cpp
+@@ -87,4 +87,7 @@ FramebufferCacheRD::~FramebufferCacheRD() {
+ 	if (cache_instances_used > 0) {
+ 		ERR_PRINT("At exit: " + itos(cache_instances_used) + " framebuffer cache instance(s) still in use.");
+ 	}
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/renderer_rd/renderer_compositor_rd.cpp b/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
+index 623c24fef5..63d325fc70 100644
+--- a/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
++++ b/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
+@@ -174,6 +174,8 @@ uint64_t RendererCompositorRD::frame = 1;
+ void RendererCompositorRD::finalize() {
+ 	texture_storage->_tex_blit_shader_free();
+ 	memdelete(scene);
++	scene = nullptr;
++	RendererSceneRenderRD::reset_singleton();
+ 	memdelete(canvas);
+ 	memdelete(fog);
+ 	memdelete(particles_storage);
+diff --git a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
+index 38540f4396..b04d36f465 100644
+--- a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
++++ b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
+@@ -1770,6 +1770,10 @@ void RendererSceneRenderRD::sdfgi_set_debug_probe_select(const Vector3 &p_positi
+ 
+ RendererSceneRenderRD *RendererSceneRenderRD::singleton = nullptr;
+ 
++void RendererSceneRenderRD::reset_singleton() {
++	singleton = nullptr;
++}
++
+ bool RendererSceneRenderRD::is_vrs_supported() const {
+ 	return RD::get_singleton()->has_feature(RD::SUPPORTS_ATTACHMENT_VRS);
+ }
+diff --git a/servers/rendering/renderer_rd/renderer_scene_render_rd.h b/servers/rendering/renderer_rd/renderer_scene_render_rd.h
+index 5c13984313..4bdfe25a0e 100644
+--- a/servers/rendering/renderer_rd/renderer_scene_render_rd.h
++++ b/servers/rendering/renderer_rd/renderer_scene_render_rd.h
+@@ -173,6 +173,7 @@ private:
+ 
+ public:
+ 	static RendererSceneRenderRD *get_singleton() { return singleton; }
++	static void reset_singleton();
+ 
+ 	/* LIGHTING */
+ 
+diff --git a/servers/rendering/renderer_rd/uniform_set_cache_rd.cpp b/servers/rendering/renderer_rd/uniform_set_cache_rd.cpp
+index cc6ff5a8e8..762f763750 100644
+--- a/servers/rendering/renderer_rd/uniform_set_cache_rd.cpp
++++ b/servers/rendering/renderer_rd/uniform_set_cache_rd.cpp
+@@ -131,4 +131,7 @@ UniformSetCacheRD::~UniformSetCacheRD() {
+ 	if (cache_instances_used > 0) {
+ 		ERR_PRINT("At exit: " + itos(cache_instances_used) + " uniform set cache instance(s) still in use.");
+ 	}
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/renderer_scene_cull.cpp b/servers/rendering/renderer_scene_cull.cpp
+index 1b887997a6..a591db6cf6 100644
+--- a/servers/rendering/renderer_scene_cull.cpp
++++ b/servers/rendering/renderer_scene_cull.cpp
+@@ -4577,4 +4577,8 @@ RendererSceneCull::~RendererSceneCull() {
+ 		memdelete(light_culler);
+ 		light_culler = nullptr;
+ 	}
++
++	if (singleton == this) {
++		singleton = nullptr;
++	}
+ }
+diff --git a/servers/rendering/shader_types.cpp b/servers/rendering/shader_types.cpp
+index 8302569376..b78d435abe 100644
+--- a/servers/rendering/shader_types.cpp
++++ b/servers/rendering/shader_types.cpp
+@@ -564,3 +564,9 @@ ShaderTypes::ShaderTypes() {
+ 		shader_types.insert(type);
+ 	}
+ }
++
++ShaderTypes::~ShaderTypes() {
++	if (singleton == this) {
++		singleton = nullptr;
++	}
++}
+diff --git a/servers/rendering/shader_types.h b/servers/rendering/shader_types.h
+index d3fd1241cd..5ec35071ef 100644
+--- a/servers/rendering/shader_types.h
++++ b/servers/rendering/shader_types.h
+@@ -57,4 +57,5 @@ public:
+ 	const List<String> &get_types_list() const;
+ 
+ 	ShaderTypes();
++	~ShaderTypes();
+ };

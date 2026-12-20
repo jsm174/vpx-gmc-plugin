@@ -1,0 +1,31 @@
+#include <winver.h>
+#include "GMCVersion.h"
+
+1 VERSIONINFO
+  FILEVERSION GMC_PLUGIN_VERSION_MAJOR,GMC_PLUGIN_VERSION_MINOR,GMC_PLUGIN_VERSION_PATCH,0
+  PRODUCTVERSION GMC_PLUGIN_VERSION_MAJOR,GMC_PLUGIN_VERSION_MINOR,GMC_PLUGIN_VERSION_PATCH,0
+  FILEFLAGSMASK 0x3fL
+  FILEFLAGS 0x0L
+  FILEOS 0x40004L
+  FILETYPE 0x2L
+  FILESUBTYPE 0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "Visual Pinball\0"
+      VALUE "FileDescription", "GMC plugin for Visual Pinball X\0"
+      VALUE "FileVersion", GMC_PLUGIN_VERSION "\0"
+      VALUE "InternalName", "plugin-gmc\0"
+      VALUE "LegalCopyright", "GPLv3+\0"
+      VALUE "OriginalFilename", "plugin-gmc.dll\0"
+      VALUE "ProductName", "VPX GMC plugin\0"
+      VALUE "ProductVersion", GMC_PLUGIN_VERSION " (" GMC_PLUGIN_SHA ")\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -1,0 +1,6 @@
+build/
+external/
+third-party/include/*
+!third-party/include/.gitkeep
+.DS_Store
+third-party/runtime-libs/

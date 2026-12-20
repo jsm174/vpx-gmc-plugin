@@ -1,0 +1,13 @@
+[configuration]
+id = "GMC"
+name = "Godot Media Controller (GMC)"
+description = "Runs a Godot media controller (GMC) inside VPX through LibGodot and shows its displays"
+author = "VPX dev team, adapted from mpcarr's vpx-bcp-controller"
+version = "@PROJECT_VERSION@"
+link = "https://github.com/vpinball/vpx-gmc-plugin"
+
+[libraries]
+macos.arm64 = "plugin-gmc.dylib"
+linux.x64 = "plugin-gmc.so"
+linux.aarch64 = "plugin-gmc.so"
+windows.x64 = "plugin-gmc.dll"
