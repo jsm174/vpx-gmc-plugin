@@ -76,6 +76,9 @@ desktop. It needs VPX at
    `CreatePluginObject("GMC.Controller")`. It has the members GLF expects, so a
    GLF table only changes that name.
 
+A table without GLF can ask the plugin for mpcarr's BCP client:
+`controller.LoadBcpScript`, then `CreateVpxBcpController()`.
+
 ## Technical notes
 
 - **Godot is a library here.** The plugin loads `libgodot` (LibGodot), starts

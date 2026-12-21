@@ -128,6 +128,7 @@ void Suspend()
 {
    DisconnectControllers();
    CloseMediaController();
+   UnloadBcpScript();
    BlankDisplays();
    StopGodot();
    FlushGodotLog();
@@ -188,6 +189,19 @@ std::filesystem::path PluginDirectory()
    if (!realpath(info.dli_fname, buffer))
       return {};
    return std::filesystem::path(buffer).parent_path();
+#endif
+}
+
+// On iOS and Android VPX's application packages the assets of all plugins under plugins/<plugin> of its own path
+std::filesystem::path AssetsDirectory()
+{
+#if defined(GMC_STATIC_GODOT)
+   VPXInfo info {};
+   if (vpxApi)
+      vpxApi->GetVpxInfo(&info);
+   return std::filesystem::path(info.path ? info.path : "") / "plugins" / "gmc" / "assets";
+#else
+   return PluginDirectory() / "assets";
 #endif
 }
 

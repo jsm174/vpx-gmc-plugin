@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <set>
 
@@ -165,6 +167,8 @@ public:
 
    void ClearDisplays() { GMC::ClearDisplays(); }
 
+   void LoadBcpScript() { GMC::LoadBcpScript(); }
+
 private:
    static bool ValidPort(int port)
    {
@@ -224,6 +228,7 @@ PSC_CLASS_START(GMC_Controller, Controller)
    PSC_FUNCTION0(GMC_Message, ReadMessage)
    PSC_FUNCTION5(void, RegisterDisplay, string, int, int, int, bool)
    PSC_FUNCTION0(void, ClearDisplays)
+   PSC_FUNCTION0(void, LoadBcpScript)
 PSC_CLASS_END()
 
 namespace {
@@ -253,6 +258,35 @@ void UnregisterScriptClasses()
    UnregisterGMC_Controller([](ScriptClassDef* scd) { scriptApi->UnregisterScriptClass(scd); });
    UnregisterGMC_Message([](ScriptClassDef* scd) { scriptApi->UnregisterScriptClass(scd); });
 }
+
+namespace {
+
+bool bcpScriptLoaded = false;
+
+}
+
+// Only when the table asks for it: GLF holds the same client under the same names, and a script cannot define them twice
+void LoadBcpScript()
+{
+   if (bcpScriptLoaded || !vpxApi)
+      return;
+   std::error_code ec;
+   std::filesystem::path file = TableDirectory() / "vpx-bcp.vbs";
+   if (!std::filesystem::is_regular_file(file, ec))
+      file = AssetsDirectory() / "vpx-bcp.vbs";
+   std::ifstream input(file, std::ios::binary);
+   if (!input)
+   {
+      LOGE(std::format("vpx-bcp.vbs is missing from the plugin assets ({})", file.string()));
+      return;
+   }
+   const std::string script((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+   bcpScriptLoaded = true;
+   vpxApi->RunScript(script.c_str());
+   LOGI(std::format("vpx-bcp.vbs added to the table script ({})", file.string()));
+}
+
+void UnloadBcpScript() { bcpScriptLoaded = false; }
 
 void CloseMediaController()
 {

@@ -26,6 +26,7 @@ extern uint32_t endpointId;
 constexpr double kQueued = 0.0001;
 
 std::filesystem::path PluginDirectory();
+std::filesystem::path AssetsDirectory();
 std::filesystem::path TableDirectory();
 void PinModule();
 
@@ -49,6 +50,8 @@ void RegisterScriptClasses();
 void UnregisterScriptClasses();
 void DisconnectControllers();
 void CloseMediaController();
+void LoadBcpScript();
+void UnloadBcpScript();
 void FlushGodotLog();
 
 }
